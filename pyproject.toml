@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "senti-lens"
+version = "0.1.0"
+description = "Train multilingual query sentiment and grounded answer opinion extraction with PyTorch."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["torch>=2.6"]
+
+[project.urls]
+Repository = "https://github.com/sunlee334/senti-lens"
+Issues = "https://github.com/sunlee334/senti-lens/issues"
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+senti-lens = "senti_lens.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

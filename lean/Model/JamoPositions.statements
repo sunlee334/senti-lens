@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "Model.JamoPositions",
+  "declarations": [
+    {
+      "name": "JamoPositions.Features",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "7630777a41daea3dd0d9909fe0dea7a2084c4a183585eac5b7e89256d28c6c10"
+    },
+    {
+      "name": "JamoPositions.Row",
+      "kind": "definition",
+      "type": "Type",
+      "typeHash": "7051ab654d793c216d744f7920d98d672357a0efa67248ee75d146d668f60997",
+      "valueHash": "66cf11ae4ada4dd54f81ef441cee166f30d793bec780d1434d54aa1d57fe0f3a"
+    },
+    {
+      "name": "JamoPositions.badCases",
+      "kind": "definition",
+      "type": "Nat → List (List Nat)",
+      "typeHash": "11589f000a34fc751cec6dee53146016cedec76c83eea2aa92d3a07223b6bb01",
+      "valueHash": "d4adf08a1fde18e0be5b46645c3b231d9289787ee97644a59d93d8d5b3e2c7a6"
+    },
+    {
+      "name": "JamoPositions.encode",
+      "kind": "definition",
+      "type": "(Nat → Nat) → (Nat → JamoPositions.Features) → List Nat → List JamoPositions.Row",
+      "typeHash": "c7bb7c882b907480d8f6054bbdab42a8f8b546e4fb7d10333ad7cc36e965642a",
+      "valueHash": "c48b8e9b3715f95efe688a3111aa6cec439c00bab3461fa3d7bf0e67bd904385"
+    },
+    {
+      "name": "JamoPositions.good",
+      "kind": "definition",
+      "type": "List Nat → Nat → Nat → Bool",
+      "typeHash": "6b9ad6acae2a94ed7b48c0022a0c88cfe4ec927d19c2917c4ad098e8e553268f",
+      "valueHash": "e7b5852fd8c8fad11ca6a3dee0b7570ed01a9ffcd7818b08770253b141f28113"
+    },
+    {
+      "name": "JamoPositions.one_row_per_codepoint",
+      "kind": "theorem",
+      "type": "∀ (charId : Nat → Nat) (features : Nat → JamoPositions.Features) (text : List Nat), (JamoPositions.encode charId features text).length = text.length",
+      "typeHash": "6ae2478c48b821ff5b159397b168f31d7a668aef4b956176313ab81e0053f3f3",
+      "valueHash": null
+    },
+    {
+      "name": "JamoPositions.preserves_original_slice",
+      "kind": "theorem",
+      "type": "∀ (charId : Nat → Nat) (features : Nat → JamoPositions.Features) (text : List Nat) (start stop : Nat), JamoPositions.slice (JamoPositions.encode charId features text) start stop = List.map (fun ch => (charId ch, features ch)) (JamoPositions.slice text start stop)",
+      "typeHash": "cf9c801840246b1e066f1b716d689327c2d2b67bd5562047c6d8b565172414f2",
+      "valueHash": null
+    },
+    {
+      "name": "JamoPositions.slice",
+      "kind": "definition",
+      "type": "{α : Type u_1} → List α → Nat → Nat → List α",
+      "typeHash": "d4a4f7d820d32f700700d12ea0eb78f7b86af1cefcbba057e2088f09782e1673",
+      "valueHash": "02d8d0be6f5e5c56b7adf580c148d2b11839c6ff038e694951d9963db004661f"
+    },
+    {
+      "name": "JamoPositions.testFeatures",
+      "kind": "definition",
+      "type": "Nat → JamoPositions.Features",
+      "typeHash": "f2414b37ec548c23de3e83c481ec96abc607fd781d3a7ec8ab2a8330fce872ac",
+      "valueHash": "a3da9b831a17bcbca409795e3a26aaf074321111fc57cf11088cfae26b5b63f7"
+    },
+    {
+      "name": "JamoPositions.testId",
+      "kind": "definition",
+      "type": "Nat → Nat",
+      "typeHash": "030d6107032d2b233cfc24b74f94b14cbfaf4cd25864bdc989b8534384ff6343",
+      "valueHash": "428d2896b9036663948d77efb977183f047ab33c80f4245c7543e54e5aeaeea6"
+    },
+    {
+      "name": "JamoPositions.texts",
+      "kind": "definition",
+      "type": "Nat → List (List Nat)",
+      "typeHash": "8343bc6a912e57668f4d96705b5f4460236f32a8b4111e275f454052a57a511d",
+      "valueHash": "5b32bb040c578a0091dcf67638db0a06f9cb53ff6f77c2a0b0930a42dd7fba20"
+    },
+    {
+      "name": "JamoPositions.vectors",
+      "kind": "definition",
+      "type": "List (List Nat × Nat × Nat)",
+      "typeHash": "e6e5b48e406eff49ff48ce52e6939fa5ad73fbd5ac410349921919a99540e786",
+      "valueHash": "7798894f9dbf70773775fbe236be0de132e547a4a0c33754d053179c92863e24"
+    }
+  ]
+}

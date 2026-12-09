@@ -1,0 +1,28 @@
+mutation omit reserved position
+-   let modelLimit := positions - pad - 1
++   let modelLimit := positions - pad
+
+mutation ignore pad offset
+-   let modelLimit := positions - pad - 1
++   let modelLimit := positions - 1
+
+mutation ignore saved tokenizer cap
+-     | some k => min modelLimit (k : Int)
++     | some _ => modelLimit
+
+mutation reject last usable position
+-   decide ((tokens : Int) ≤ limit)
++   decide ((tokens : Int) < limit)
+
+mutation count an already truncated prefix
+-   decide ((tokens : Int) ≤ limit)
++   let measured := min tokens (savedLimit.getD tokens)
++   decide ((measured : Int) ≤ limit)
+
+mutation subtract the two special tokens from the measured length
+-   decide ((tokens : Int) ≤ limit)
++   decide ((tokens : Int) - 2 ≤ limit)
+
+mutation trust the saved tokenizer cap even when it exceeds model capacity
+-     | some k => min modelLimit (k : Int)
++     | some k => (k : Int)

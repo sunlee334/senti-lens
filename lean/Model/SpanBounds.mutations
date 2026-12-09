@@ -1,0 +1,19 @@
+mutation accept negative starts
+-   decide (0 ≤ start ∧ start < stop ∧ stop ≤ (length : Int))
++   decide (start < stop ∧ stop ≤ (length : Int))
+
+mutation allow empty spans
+-   decide (0 ≤ start ∧ start < stop ∧ stop ≤ (length : Int))
++   decide (0 ≤ start ∧ start ≤ stop ∧ stop ≤ (length : Int))
+
+mutation reject a span ending exactly at length
+-   decide (0 ≤ start ∧ start < stop ∧ stop ≤ (length : Int))
++   decide (0 ≤ start ∧ start < stop ∧ stop < (length : Int))
+
+mutation allow an extra code point
+-   decide (0 ≤ start ∧ start < stop ∧ stop ≤ (length : Int))
++   decide (0 ≤ start ∧ start < stop ∧ stop ≤ (length : Int) + 1)
+
+mutation accept a reversed range when the endpoints differ
+-   decide (0 ≤ start ∧ start < stop ∧ stop ≤ (length : Int))
++   decide (0 ≤ start ∧ start ≠ stop ∧ stop ≤ (length : Int))

@@ -1,0 +1,23 @@
+mutation omit the row block origin
+-   (rowStart + i / width) * length + colStart + i % width
++   (0 + i / width) * length + colStart + i % width
+
+mutation omit the column block origin
+-   (rowStart + i / width) * length + colStart + i % width
++   (rowStart + i / width) * length + 0 + i % width
+
+mutation use the matrix width to decode a tile index
+-   (rowStart + i / width) * length + colStart + i % width
++   (rowStart + i / length) * length + colStart + i % length
+
+mutation use the tile width as the global row stride
+-   (rowStart + i / width) * length + colStart + i % width
++   (rowStart + i / width) * width + colStart + i % width
+
+mutation transpose the local cell
+-   (rowStart + i / width) * length + colStart + i % width
++   (rowStart + i % width) * length + colStart + i / width
+
+mutation skip the diagonal tile when stepping across column blocks
+-   decide (r < n ∧ r % block = 0 ∧ r ≤ c ∧ c < n ∧ (c - r) % block = 0)
++   decide (r < n ∧ r % block = 0 ∧ r + block ≤ c ∧ c < n ∧ (c - r) % block = 0)

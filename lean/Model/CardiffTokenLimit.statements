@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "Model.CardiffTokenLimit",
+  "declarations": [
+    {
+      "name": "CardiffTokenLimit.accepted_iff_within_bounds",
+      "kind": "theorem",
+      "type": "∀ (positions pad : Int) (savedLimit : Option Nat) (tokens : Nat), CardiffTokenLimit.fullQuestionFits positions pad savedLimit tokens = CardiffTokenLimit.withinBounds positions pad savedLimit tokens",
+      "typeHash": "ee8261a8812f8b83f3ae2524e46d5a2eba4afcbc484994fcdca72b28889b7ee0",
+      "valueHash": null
+    },
+    {
+      "name": "CardiffTokenLimit.configurations",
+      "kind": "definition",
+      "type": "List (Int × Int × Option Nat)",
+      "typeHash": "a6c1ef52da77de7fa1bcab7c0e81263378a4dc6a513aa3c8e70eabe39e814950",
+      "valueHash": "24b1083f43ad4f3ba5c09970ddec3fd1bfeca63b7db2c943690e4948d0c661b0"
+    },
+    {
+      "name": "CardiffTokenLimit.fullQuestionFits",
+      "kind": "definition",
+      "type": "Int → Int → Option Nat → Nat → Bool",
+      "typeHash": "d4d60c69fd6d5437a7d805c8c404f07b5e1b823ef40b05c57c644875210df4b1",
+      "valueHash": "d417cb39f51cd8c4aa13f7fc7da933fe6171de2a744003d4fa604516ec781e37"
+    },
+    {
+      "name": "CardiffTokenLimit.withinBounds",
+      "kind": "definition",
+      "type": "Int → Int → Option Nat → Nat → Bool",
+      "typeHash": "d4d60c69fd6d5437a7d805c8c404f07b5e1b823ef40b05c57c644875210df4b1",
+      "valueHash": "6bd3bcf4cd28b461ee9ad5b676068221baf027182d2c5fe78787efd5b8d70782"
+    }
+  ]
+}

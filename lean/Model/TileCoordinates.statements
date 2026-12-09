@@ -1,0 +1,126 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "Model.TileCoordinates",
+  "declarations": [
+    {
+      "name": "TileCoordinates.badCases",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d32318c51e10e1d5ebc110f46f04d7b691d93fd80f98ee6aac73c7cb3bf17461",
+      "valueHash": "58acd805a4b2cbb65bba90ace73970c1ec4f2837d7ab3c3269b06066e43ccaf8"
+    },
+    {
+      "name": "TileCoordinates.bounded_and_recovers_cell",
+      "kind": "theorem",
+      "type": "∀ (i w h r c n : Nat), TileCoordinates.validTileIndex i w h r c n → have idx := TileCoordinates.tileFlatIndex i w r c n; idx < n * n ∧ idx / n = r + i / w ∧ idx % n = c + i % w",
+      "typeHash": "ec0775139172085f302debc5deb74630f0abb5773da8893fb3b195007be52698",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.bounded_and_recovers_cell.witness",
+      "kind": "theorem",
+      "type": "∃ i w h r c n, TileCoordinates.validTileIndex i w h r c n",
+      "typeHash": "881551a89577004815993231c15a7cca14dd5367df4178f6e5870a460a09d4b0",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.cases",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d32318c51e10e1d5ebc110f46f04d7b691d93fd80f98ee6aac73c7cb3bf17461",
+      "valueHash": "10697ea70dd9a60de98181b8aafbb6f165b756290509540b7ecdf854d7728232"
+    },
+    {
+      "name": "TileCoordinates.cells",
+      "kind": "definition",
+      "type": "Nat → Nat → List Nat → List (Nat × Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "a5f09ab914e7521b34cf24dab338952508c1707d7c95c93c1a4927a2a9b84c96",
+      "valueHash": "21e12e9cdb0128b53559451c9e7fdfdc59a32ca214f140651496bd94216de1ad"
+    },
+    {
+      "name": "TileCoordinates.covers_matrix_cell",
+      "kind": "theorem",
+      "type": "∀ (row col n block : Nat), row < n → col < n → 0 < block → have r := row / block * block; have c := col / block * block; have w := min block (n - c); have h := min block (n - r); have i := row % block * w + col % block; i < h * w ∧ TileCoordinates.tileFlatIndex i w r c n = row * n + col",
+      "typeHash": "77c666e67cb1b3282467d9d23d7bc88b9e35714b25dce940068f1f54f190b3aa",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.covers_matrix_cell.witness",
+      "kind": "theorem",
+      "type": "∃ row col n block, row < n ∧ col < n ∧ 0 < block",
+      "typeHash": "5eb7499b0e49a9d7e9fe639a4ea17a0f5e3ba6885443dc778468db794101ac33",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.decode",
+      "kind": "theorem",
+      "type": "∀ {row col w : Nat}, col < w → (row * w + col) / w = row ∧ (row * w + col) % w = col",
+      "typeHash": "a3bea05f19ee51eec350c3e5cf2b6b5e20a55bab4591bb2ddd999ab47e3f690b",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.edges",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Nat × Nat × Nat × Nat)",
+      "typeHash": "d32318c51e10e1d5ebc110f46f04d7b691d93fd80f98ee6aac73c7cb3bf17461",
+      "valueHash": "dbd1842bb9e771bdc844bd4f6331f3c804583d015b875f4df72284f9e59e0b06"
+    },
+    {
+      "name": "TileCoordinates.instDecidableValidTileIndex",
+      "kind": "definition",
+      "type": "(i w h r c n : Nat) → Decidable (TileCoordinates.validTileIndex i w h r c n)",
+      "typeHash": "054830b904219f2bafe256c17028f9fcdd9e2154abda54c26d21ad80fde91e96",
+      "valueHash": "062e625c4f7969aa069ac6d3fcfe779887375b52373e2acd9d8e5dee00fc98e2"
+    },
+    {
+      "name": "TileCoordinates.missingSpan",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool",
+      "typeHash": "b416f5d08442145a097a83966ea29347dc239d6ed1e6aaa74c5f6cc788d1696c",
+      "valueHash": "e10cb3e662faaa55a4dd812163931404364f5d1823299cc1fcc25ec410c5f7ab"
+    },
+    {
+      "name": "TileCoordinates.row_major_bound",
+      "kind": "theorem",
+      "type": "∀ {row col h w : Nat}, row < h → col < w → row * w + col < h * w",
+      "typeHash": "5f54f2c6c2a63dfe37b60155345f89fa5c2e9675410b04263d97d2b0e77e4401",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.tileFlatIndex",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat",
+      "typeHash": "947fcff35335d4121d281b2debf09f59cb8d718c3e8b0e6dbe36e7c630a51e7b",
+      "valueHash": "b4cabb9fcda62ad61e58d9377901a030702b0711163a335ae4991ef2b49c7671"
+    },
+    {
+      "name": "TileCoordinates.validTileIndex",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Nat → Nat → Prop",
+      "typeHash": "4f2127af025195af6f245545a953350d3d7e7e21d206ee35ff0c5264b7bad2e9",
+      "valueHash": "aa5b28de9321238220b85912ce83ed806a0ca3262c709ea9ef1f5706af7a3aca"
+    },
+    {
+      "name": "TileCoordinates.visited",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Nat → Bool",
+      "typeHash": "c64b31406fc3dd4f48982f72b8db66accd97b3ad1704336135621d622b9d75e4",
+      "valueHash": "b391654ddcf126227616a4afa3f4ccb204932975e7b29685fa7e1d065ce11550"
+    },
+    {
+      "name": "TileCoordinates.visits_valid_span",
+      "kind": "theorem",
+      "type": "∀ (row col n block : Nat), row ≤ col → col < n → 0 < block → TileCoordinates.visited (row / block * block) (col / block * block) n block = true",
+      "typeHash": "81e71284810a9ddf405122c96c7cbb697fa5e4ab4b818290f9365f936951af63",
+      "valueHash": null
+    },
+    {
+      "name": "TileCoordinates.visits_valid_span.witness",
+      "kind": "theorem",
+      "type": "∃ row col n block, row ≤ col ∧ col < n ∧ 0 < block",
+      "typeHash": "4c1732c0f9340700e953fb9aadf80bdb8ed34469facedc06c83917282da6e679",
+      "valueHash": null
+    }
+  ]
+}

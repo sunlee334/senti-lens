@@ -1,0 +1,347 @@
+{
+  "dataset": "allenai/WildChat-1M",
+  "revision": "f12f35c1a0a6084770f68fa40a6167d36b1984e1",
+  "license": "ODC-By-1.0",
+  "retrieved": "2026-12-09",
+  "shards": {
+    "train-00011-of-00014.parquet": "a458b915aeab7a4a81bd18770f33c3ebb908c91e67d916db5525819c88dbe778",
+    "train-00012-of-00014.parquet": "5353f1a829ac86de165c2fb537a30d7d756259dbe37a8a0fa6ec791321a37d6e",
+    "train-00000-of-00014.parquet": "26f20268b34238aa38fe898eed618232c1f6be52371ea398e1bbd983f15c1882"
+  },
+  "corpus_sha256": "a9f22dc037cca008deddb07624d7bd3e1776d1c3840fb12966326cbaa348f193",
+  "selection": {
+    "source_rows": {
+      "train-00011-of-00014.parquet": 59856,
+      "train-00012-of-00014.parquet": 59856,
+      "train-00000-of-00014.parquet": 59855
+    },
+    "pool_sha256": {
+      "train-00011-of-00014.parquet": "a458b915aeab7a4a81bd18770f33c3ebb908c91e67d916db5525819c88dbe778",
+      "train-00012-of-00014.parquet": "5353f1a829ac86de165c2fb537a30d7d756259dbe37a8a0fa6ec791321a37d6e",
+      "train-00000-of-00014.parquet": "26f20268b34238aa38fe898eed618232c1f6be52371ea398e1bbd983f15c1882"
+    },
+    "prefix": "sentilens-wildchat-reserve-v1/",
+    "limit_per_language": 5,
+    "eligible_before_internal_dedup": {
+      "en": 95483,
+      "ar": 959,
+      "ko": 815,
+      "th": 13
+    },
+    "excluded_by_existing_sources": {
+      "en": 8,
+      "th": 1,
+      "ko": 2,
+      "ar": 1
+    },
+    "flags_required_false": [
+      "toxic",
+      "redacted"
+    ],
+    "excluded_pattern_python_re_ignorecase": "https?[:/]|www\\.|@|\\d{6}|\\d{3}[- .]\\d{3}|\\b\\d{3}-\\d{2}-\\d{4}\\b|\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b|\\[redact|password|api[ _-]?key|e-?mail|phone number|비밀번호|계좌|이메일|전화번호|كلمة المرور|البريد الإلكتروني|رقم الهاتف|รหัสผ่าน|อีเมล|เบอร์โทร",
+    "dedup_reference": {
+      "examples/train.jsonl": {
+        "rows": 104,
+        "sha256": "ae85b08c64dd340735be63fadc5c566e5eb14bdef53735e3a2a4be01f3cf9b49"
+      },
+      "examples/eval.jsonl": {
+        "rows": 32,
+        "sha256": "c0ff786a73b5be287a39fbb2cd8fd679767f380811e808c11fbcf9687a5ad15f"
+      },
+      "examples/test.jsonl": {
+        "rows": 36,
+        "sha256": "9dab2615a789bca0de4f04af231b66a8203a3d74359b34a7c932bbcaab21a1f9"
+      },
+      "data/wildchat-pilot/local/pilot.jsonl": {
+        "rows": 80,
+        "sha256": "3ece62d55bb09c916cf3bb32a2cd8713dc8187e54acadbc2bfdee2213b41b67a"
+      },
+      "data/wildchat-expansion/local/conversations.jsonl": {
+        "rows": 40,
+        "sha256": "24fe7f1d8cebde4a015f8682270efc82f90c9d992c0be36e73fe61ad72973f5e"
+      },
+      "data/tydi-query-only/local/questions.jsonl": {
+        "rows": 40,
+        "sha256": "a370012f62e595860bd547cfb6b9d557c846f3368eeef9130d9937e120e368d4"
+      },
+      "data/emowoz-query/local/train.jsonl": {
+        "rows": 180,
+        "sha256": "619bac5f10030d0a8879c2a50a45e1a331d67a44cca60097c3a3002beaf69149"
+      },
+      "data/emowoz-query/local/dev.jsonl": {
+        "rows": 464,
+        "sha256": "36adf0a3ed4770843ce0053d91ae137b631bc87fa6f397e8e888a8a3bcdc3877"
+      },
+      "data/wildchat-pilot/manifest.json": {
+        "records": 80,
+        "sha256": "fd0e79b1e9c340c267e520ebf9db2729e5654408c86c30f61b7fe09fb67a5a3e"
+      },
+      "data/wildchat-expansion/manifest.json": {
+        "records": 40,
+        "sha256": "d0de09b39b117a6603779118343c423fe58695fb2cb6c896d941493fa968b953"
+      }
+    }
+  },
+  "records": [
+    {
+      "group_id": "wildchat-6d89bf064e03de3ad793efb467941d11",
+      "shard": "train-00000-of-00014.parquet",
+      "row": 38328,
+      "turn_ids": [
+        256865,
+        256865
+      ],
+      "model": "gpt-3.5-turbo-0301",
+      "language": "en",
+      "query_sha256": "d78e55e56af76cf628067b73b223f06fc8ba9de6e51aba5b5834f476d6eacb46",
+      "answer_sha256": "2e10593f003134328398141af705eeb55c490def2c87749d540f7dd5c13d0e47"
+    },
+    {
+      "group_id": "wildchat-db6c248535bedc9d4ae5dcbac6f13ba6",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 46866,
+      "turn_ids": [
+        2570342,
+        2570342
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "en",
+      "query_sha256": "22b7a099cf3dd88d0a6de0bee3b749e43ca96e657277907346b39f9987ded98e",
+      "answer_sha256": "9910a92a8949f41bdc6d60077a97d74935a936c6ac76606026b251d96fa56019"
+    },
+    {
+      "group_id": "wildchat-76a4585ead653f83ca4c0264cfc377d2",
+      "shard": "train-00011-of-00014.parquet",
+      "row": 40355,
+      "turn_ids": [
+        2354677,
+        2354677
+      ],
+      "model": "gpt-3.5-turbo-0125",
+      "language": "en",
+      "query_sha256": "c25d8dde5e26ebb81522150fa7993326bf931283ce456451d45c99a1800f0936",
+      "answer_sha256": "f610ae0a9a290c63159ef73e2ff86b22fd90f8ce97b07e24d83be8d2b93ea0e4"
+    },
+    {
+      "group_id": "wildchat-30ee272504d1cc62963b65439e1bd2a8",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 40789,
+      "turn_ids": [
+        2549517,
+        2549517
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "en",
+      "query_sha256": "f2c21ffe5b92cfeedff58dbcdbcb0c8a669d698413e4a8ea8642e6c8801733d8",
+      "answer_sha256": "d76554759399af7db3c6c6d8ce3e1d220faac4c48a44265bcfda0ec3fb094206"
+    },
+    {
+      "group_id": "wildchat-a37ef0511138762d6f0618d34a34eb3d",
+      "shard": "train-00011-of-00014.parquet",
+      "row": 41978,
+      "turn_ids": [
+        2360712,
+        2360712
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "en",
+      "query_sha256": "7abbd82cdaeedd05f36b3cb1a829751042d2c0f50ad1ee1c121102cc12d3853c",
+      "answer_sha256": "43e66013e20b46b8619791670a6b431121c6ed6a41f92adb15bc4a73ae29b63a"
+    },
+    {
+      "group_id": "wildchat-40c31a4d204a896f370bdf3f0e8eccf1",
+      "shard": "train-00011-of-00014.parquet",
+      "row": 26665,
+      "turn_ids": [
+        2312350,
+        2312350
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar",
+      "query_sha256": "d55b1d126b59b53b77145e728dedce6b278a6240ad06dd5a0f73ef14e02d371b",
+      "answer_sha256": "232a844d72f4139cebc5973ac84a13f0efc74225e318445209c4ba24ab13a5f5"
+    },
+    {
+      "group_id": "wildchat-b35b150549223c309bf48d5ecaa270fd",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 53383,
+      "turn_ids": [
+        2592203,
+        2592203
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "ar",
+      "query_sha256": "e4a859a3fbcafcce42cc08bcca2863f59b9f088fd1e105c581f2325048e8af4f",
+      "answer_sha256": "4e778756a7899c8af5ce901bffb13066492e2e162737e4a186e6e9b4e179b9e4"
+    },
+    {
+      "group_id": "wildchat-5c8dba4fb61973c20f5bbdea4231d3c5",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 47133,
+      "turn_ids": [
+        2571219,
+        2571219
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "ko",
+      "query_sha256": "08863ee38acfce30e6a87fcb70c227176420e65c791f273252b21361c4343320",
+      "answer_sha256": "a01c548b87c947d8af80a5ae8226df3eb3bc43bcf399c87bff3a8a0b1ebc61c8"
+    },
+    {
+      "group_id": "wildchat-5cdd948274da83b6327d22e01da531ca",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 53192,
+      "turn_ids": [
+        2591498,
+        2591498
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "ko",
+      "query_sha256": "6415fb7eb49fdd0a14cc829d280b1bd11627b62e2adbb56c67c84d5058dd6de3",
+      "answer_sha256": "c9943df7547e82e2235888365fa4da785747a94b1db3cce6b7298f82222d481d"
+    },
+    {
+      "group_id": "wildchat-0188bd9944f083129d61c19ffe18ea47",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 37440,
+      "turn_ids": [
+        2539276,
+        2539276
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "ar",
+      "query_sha256": "5d3808dcdddcd02197573cf83e673fdc75afd6cae9b0569306307d542844f9ab",
+      "answer_sha256": "8e077aedc23b3a8ccc5c1efd75ec75cb3c5855c633db73f6e24d47638d9a5b06"
+    },
+    {
+      "group_id": "wildchat-0a9731b479e4aee89d17447630f5e6c3",
+      "shard": "train-00011-of-00014.parquet",
+      "row": 9275,
+      "turn_ids": [
+        2251095,
+        2251095
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko",
+      "query_sha256": "76e863ce19a1a9ab44849347af103d3549b8fc958495cf2ddc1a875e45bd0946",
+      "answer_sha256": "4b9766e67461f9b5f760be38c9493a88e4bb3cc5093b281a2f2636cb87c37cf2"
+    },
+    {
+      "group_id": "wildchat-ec0539ba64a882e77d86fce31228c11c",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 22421,
+      "turn_ids": [
+        2493915,
+        2493915
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "ar",
+      "query_sha256": "819f5b998b12785a798397e472c172130d2850c7be149eaf73cd60197da6e3b9",
+      "answer_sha256": "aad0b76e0aa663c3889bf90bf6519de0ba88b86eab0bf7a0601a2048a313cdf5"
+    },
+    {
+      "group_id": "wildchat-6699c9aa933da04f42faec4c21fdfb75",
+      "shard": "train-00011-of-00014.parquet",
+      "row": 23052,
+      "turn_ids": [
+        2301648,
+        2301648
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ar",
+      "query_sha256": "d45d3b45f009dfc5058ba56b8cf70dd1d885bf62378efa56ba0a14359100dbb2",
+      "answer_sha256": "cd006ec9eac4c2d90b43267edc85364697ef195a29749c6009958e0a220135c4"
+    },
+    {
+      "group_id": "wildchat-cee45cd743d104fe5a22ecb7124e515d",
+      "shard": "train-00000-of-00014.parquet",
+      "row": 627,
+      "turn_ids": [
+        103733,
+        103733
+      ],
+      "model": "gpt-3.5-turbo-0301",
+      "language": "ko",
+      "query_sha256": "d4aca2d74524efb187ab44d1e65ee1caa10464a48f20136394f2d704152547e4",
+      "answer_sha256": "6fd35a6f96b1c04a0811117dc1a2e7a49faf5a01f41b33fe22434d1cff147fa6"
+    },
+    {
+      "group_id": "wildchat-8758ce1cc769b9b8da030d8168588724",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 51970,
+      "turn_ids": [
+        2587822,
+        2587822
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "ko",
+      "query_sha256": "074155876ee794d1595f72ede6eec734f6a2ba8be0d27fa407b58c1a980fd4a0",
+      "answer_sha256": "7d3316b329382ffabf8e1e2659d921d7d0af67ea19180951f4d2e373ae1f285f"
+    },
+    {
+      "group_id": "wildchat-98a6c1360482c9f98b62109e6ae868ed",
+      "shard": "train-00012-of-00014.parquet",
+      "row": 28537,
+      "turn_ids": [
+        2512330,
+        2512330
+      ],
+      "model": "gpt-4-0125-preview",
+      "language": "th",
+      "query_sha256": "4a9298064def3b13e913ab0be36509a4493197c59f9ede517f6f630ae386acc3",
+      "answer_sha256": "dbd35b3a18dbb32e1c0264e0f36b7ee6c3ab6509d9c42e108bd44c2fac24e32b"
+    },
+    {
+      "group_id": "wildchat-53571f71cf4384aeeb10bceb275eaadc",
+      "shard": "train-00000-of-00014.parquet",
+      "row": 26024,
+      "turn_ids": [
+        207777,
+        207777
+      ],
+      "model": "gpt-3.5-turbo-0301",
+      "language": "th",
+      "query_sha256": "a3feda6eeb3b79866e0bf6eae6243062b898d9a6c63ac347a2c2be5194ea1e74",
+      "answer_sha256": "20a151a9eb623151106628c663c392e69f56562ff84927421f84cc48e9037bb0"
+    },
+    {
+      "group_id": "wildchat-a3856e8703f4e603801f042131faec6c",
+      "shard": "train-00000-of-00014.parquet",
+      "row": 50760,
+      "turn_ids": [
+        307351,
+        307351
+      ],
+      "model": "gpt-4-0314",
+      "language": "th",
+      "query_sha256": "436306b988d67986b07dc845d484d064840e5fb90234ae4c8e1420b2627365ab",
+      "answer_sha256": "abae7aa518857221e863ec49e2b6fd4bdefc6c3b6f9fd85f85b47ab242c03a80"
+    },
+    {
+      "group_id": "wildchat-3e04f58cb8eae37e186cf1314c65ca17",
+      "shard": "train-00000-of-00014.parquet",
+      "row": 25466,
+      "turn_ids": [
+        205369,
+        205369
+      ],
+      "model": "gpt-4-0314",
+      "language": "th",
+      "query_sha256": "037f9e37391ab96cbab06dda5fda342b490c16c9ec648a8cba1e15d910c93d16",
+      "answer_sha256": "b6ee20da9703f7f4dd9f361d302fbe511ced89bcebbff374c004d2036fd7dd6c"
+    },
+    {
+      "group_id": "wildchat-11003cc43fe3d0a5121e05bf8945e8b8",
+      "shard": "train-00000-of-00014.parquet",
+      "row": 56935,
+      "turn_ids": [
+        330794,
+        330794
+      ],
+      "model": "gpt-4-0314",
+      "language": "th",
+      "query_sha256": "3a78a953bf63283c802b8b2b56ad11b06bc24523297086c15cf35488dda032da",
+      "answer_sha256": "638d54217a04423c4204051911853d2dde71798ac97f6f8279245bc385b8cc36"
+    }
+  ]
+}

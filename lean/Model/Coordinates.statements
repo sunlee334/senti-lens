@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "Model.Coordinates",
+  "declarations": [
+    {
+      "name": "Coordinates.badCases",
+      "kind": "definition",
+      "type": "Nat → List (Nat × Nat × Bool × Nat × Nat)",
+      "typeHash": "97a5d2017685446d7c0ca5b5ff27c6518fa91a79e16544fa252405ffb5fd74bd",
+      "valueHash": "58e4d94aeb61026d977772316833cc59ae24b573c03891eb899ef63755150039"
+    },
+    {
+      "name": "Coordinates.bounds",
+      "kind": "definition",
+      "type": "Nat → Bool → Nat → Nat → Nat × Nat",
+      "typeHash": "8b552c18aeb99bb480d935a8fb9079160fed597102c2320af36cb3387d801bc2",
+      "valueHash": "77cf1cd396c6b5f6244d06bed401734530b7fe7a9df5e3c289e6e3b0ae67b1bd"
+    },
+    {
+      "name": "Coordinates.casesUpTo",
+      "kind": "definition",
+      "type": "Nat → List (Nat × Nat × Bool × Nat × Nat)",
+      "typeHash": "97a5d2017685446d7c0ca5b5ff27c6518fa91a79e16544fa252405ffb5fd74bd",
+      "valueHash": "7a8d85cc58f1214dffcddac1330ded04142428d8a3f965ac36e30bc73f4726cb"
+    },
+    {
+      "name": "Coordinates.flatIndex",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool → Nat → Nat → Nat",
+      "typeHash": "f274b864552a96733386314d5b058a19d462ae45791dfee2680c1c738ebce8e5",
+      "valueHash": "7d190339ea5a774204d0e06003a3dd572a0d62296b2aff743d795f5df722b510"
+    },
+    {
+      "name": "Coordinates.index_within_matrix",
+      "kind": "theorem",
+      "type": "∀ (q a : Nat) (src : Bool) (s e : Nat), Coordinates.valid q a src s e → Coordinates.flatIndex q a src s e < (q + a) * (q + a)",
+      "typeHash": "435c568266e5a084e593e595a22c85c92fc96986356d87630bebf8952e359778",
+      "valueHash": null
+    },
+    {
+      "name": "Coordinates.index_within_matrix.witness",
+      "kind": "theorem",
+      "type": "∃ q a src s e, Coordinates.valid q a src s e",
+      "typeHash": "484df830293d6ec8ea590f8faf3d3a20ccd0947cfda4ff69bc00c7711edb3eef",
+      "valueHash": null
+    },
+    {
+      "name": "Coordinates.instDecidableValid",
+      "kind": "definition",
+      "type": "(q a : Nat) → (src : Bool) → (s e : Nat) → Decidable (Coordinates.valid q a src s e)",
+      "typeHash": "a58d469b322793e0bc3a7ffd97e3fe1a1d64f0c350d04e4d8450381db24411a0",
+      "valueHash": "9d76e008f9aa3a8de79b4b67b980a174f92e2ed1958301f7d0a878cf0a9d3a17"
+    },
+    {
+      "name": "Coordinates.proposal",
+      "kind": "definition",
+      "type": "Nat → Nat → Nat → Bool × Nat × Nat",
+      "typeHash": "4493293504e267a5bb6233e5e1c80602014dea7a420950cb5df72cb9da292d18",
+      "valueHash": "50a47f2148a041ca68f06505813586a051b188b015986306def6a7da866b4fae"
+    },
+    {
+      "name": "Coordinates.recovers_source_span",
+      "kind": "theorem",
+      "type": "∀ (q a : Nat) (src : Bool) (s e : Nat), Coordinates.valid q a src s e → Coordinates.proposal q a (Coordinates.flatIndex q a src s e) = (src, s, e)",
+      "typeHash": "bab7f0c44d7eca3fab12530591e9c9352c775d71134dc8f27dec8559e0ab2c6d",
+      "valueHash": null
+    },
+    {
+      "name": "Coordinates.recovers_source_span.witness",
+      "kind": "theorem",
+      "type": "∃ q a src s e, Coordinates.valid q a src s e",
+      "typeHash": "484df830293d6ec8ea590f8faf3d3a20ccd0947cfda4ff69bc00c7711edb3eef",
+      "valueHash": null
+    },
+    {
+      "name": "Coordinates.valid",
+      "kind": "definition",
+      "type": "Nat → Nat → Bool → Nat → Nat → Prop",
+      "typeHash": "b9a5b50e5f4d9204e2f7bd9c0a78c48ef41c60cd16794e5816f28b348bbe29fa",
+      "valueHash": "985e36fc5364cc0dd1d726e2b1f5f41399d3bec89f7163d4bb2c092a106bab55"
+    },
+    {
+      "name": "Coordinates.vectors",
+      "kind": "definition",
+      "type": "List (Nat × Nat × Bool × Nat × Nat)",
+      "typeHash": "39a6a9a77d3d343c8e13a83d41a2e3e702bab238f9f176e8d7e1ffdcd1201615",
+      "valueHash": "7666af0315a08da7a4491318d2c7c830bfa4ff1e1d7b101841a019e236f39954"
+    }
+  ]
+}

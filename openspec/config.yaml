@@ -1,0 +1,27 @@
+schema: spec-driven
+
+context: |
+  Write artifacts in Korean. Keep required structural headings and SHALL/MUST keywords in English.
+  OpenSpec owns requirements, acceptance scenarios and design.
+  Beads owns task status, dependencies, assignment, blockers and handoff.
+  pstack owns design execution, implementation, review and verification.
+  Continue the user's agent-formal-verify procedure for applicable code.
+
+rules:
+  specs:
+    - Include a meaningful Purpose of at least 50 characters for each new capability so archive creates a complete main spec that passes strict validation.
+  tasks:
+    - Use stable numbered task IDs and verifiable completion criteria.
+    - Link tasks to Beads using external_ref openspec:<change-id>:<task-id>.
+    - Completion boxes reflect verified closed Beads tasks; Beads remains the status authority.
+
+operations:
+  apply:
+    guidance:
+      - Follow the spec-beads-pstack skill. Claim Beads work and execute the matching pstack playbook.
+      - Feed design decisions into this change's design.md rather than a competing plan.
+      - Record check outcomes in Beads before closing tasks or marking completion boxes.
+  archive:
+    guidance:
+      - Archive only after all in-scope Beads children are verified and closed and strict OpenSpec validation passes.
+      - Record the returned archive path, validate main specs and archived tasks, and only then close the Beads epic.

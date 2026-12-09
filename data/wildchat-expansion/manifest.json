@@ -1,0 +1,455 @@
+{
+  "dataset": "allenai/WildChat-1M",
+  "revision": "f12f35c1a0a6084770f68fa40a6167d36b1984e1",
+  "license": "ODC-By-1.0",
+  "retrieved": "2026-12-09",
+  "shards": {
+    "train-00005-of-00014.parquet": "1caab40d8d4f01d76d8e1fa03e80f31b2f4d8b8b4c47cb3aa0280f4467e04555",
+    "train-00006-of-00014.parquet": "0bd2fff31c74feb6b44b0397b4e7ab6285dd69ccbe4cc8b5f19c42cdbf691303",
+    "train-00008-of-00014.parquet": "a69578183dde5de1aa94134da2d7c2d13f00d88a577ef91140a492fbbbf10792",
+    "train-00009-of-00014.parquet": "d2eb8868323274c60c9fd5437eaf2159a08ac278598b1197bc20ac04c633648a"
+  },
+  "corpus_sha256": "24fe7f1d8cebde4a015f8682270efc82f90c9d992c0be36e73fe61ad72973f5e",
+  "records": [
+    {
+      "group_id": "wildchat-32bfc84dbee31dbc3ba0e8351e666fb9",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 56964,
+      "turn_ids": [
+        1525290,
+        1525290
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-ab6d9ff9d22205d1e7bbba328b28920d",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 47750,
+      "turn_ids": [
+        1345965,
+        1345965
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-7b2287def2aec6731d771a842a42f6ba",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 22444,
+      "turn_ids": [
+        1899039,
+        1899039
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-0c2e0c1c2c1d530041c5f83b95365bcb",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 27426,
+      "turn_ids": [
+        1451295,
+        1451295
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-b508811b064a605f9d7238a32bb101f1",
+      "shard": "train-00008-of-00014.parquet",
+      "row": 38692,
+      "turn_ids": [
+        1771330,
+        1771330
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-9ddccf0ea0b455df6c63d1b2b325f74f",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 2906,
+      "turn_ids": [
+        1238281,
+        1238281
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-36605e32442171b1c82e7f82ddf11ed5",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 15978,
+      "turn_ids": [
+        1878275,
+        1878275
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-f761d5f166b5451b98891b3adfa1203c",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 37052,
+      "turn_ids": [
+        1318459,
+        1318459
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-17235bb6d67aa863e72441678db5d45d",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 32884,
+      "turn_ids": [
+        1465054,
+        1465054
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-c4dffef706c974320022edf7dab30adb",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 50174,
+      "turn_ids": [
+        1508075,
+        1508075
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "en"
+    },
+    {
+      "group_id": "wildchat-8354d312b8897b0f916ba08e13ce4691",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 8929,
+      "turn_ids": [
+        1399839,
+        1399839
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-bd6c4adafd095b368eb7f44449793060",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 7106,
+      "turn_ids": [
+        1853539,
+        1853539
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-afe7d93fac117a73601a54e5fa5da9ba",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 8997,
+      "turn_ids": [
+        1858989,
+        1858989
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-828387e855a96a643d3c9ffed2bc85f2",
+      "shard": "train-00008-of-00014.parquet",
+      "row": 55152,
+      "turn_ids": [
+        1818719,
+        1818719
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-e31ad9144cf27254ba42aa93bfd36f30",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 39374,
+      "turn_ids": [
+        1951208,
+        1951208
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-63742e01050107024afa28628abb9506",
+      "shard": "train-00008-of-00014.parquet",
+      "row": 49896,
+      "turn_ids": [
+        1802775,
+        1802775
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-1a96137f218b30057a8b5392b704b2d2",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 8305,
+      "turn_ids": [
+        1857685,
+        1857685
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-d9286bb7c83e73ef5ea2b516ef036291",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 14609,
+      "turn_ids": [
+        1874584,
+        1874584
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-9baae7f6a19adebdae4a4ace1f9ca9a1",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 15145,
+      "turn_ids": [
+        1875871,
+        1875871
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-e7a48c5c54ec56cdf1e19616a29db8d1",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 41199,
+      "turn_ids": [
+        1328952,
+        1328952
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ko"
+    },
+    {
+      "group_id": "wildchat-dfcd3a68c185667aff62c78d26884eb8",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 11061,
+      "turn_ids": [
+        1253535,
+        1253535
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-ca2ab69dbc8e2709c12711ace8c1a758",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 46491,
+      "turn_ids": [
+        1974037,
+        1974037
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-ee85e33fd9242ae78a33a1fbb3b22b06",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 19010,
+      "turn_ids": [
+        1273160,
+        1273160
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-8dba6730cb7312f80175b8d6341b0da2",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 54181,
+      "turn_ids": [
+        1360938,
+        1360938
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-646725fa409a7a82b03215b673ec8517",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 26092,
+      "turn_ids": [
+        1447620,
+        1447620
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-5af70043e5c7f4a68acac25b3106a97a",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 8133,
+      "turn_ids": [
+        1397583,
+        1397583
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-d453b072c1efc6822b614696430651b0",
+      "shard": "train-00005-of-00014.parquet",
+      "row": 8336,
+      "turn_ids": [
+        1248615,
+        1248615
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-240acda240054ab9cea8bd81e794b172",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 32963,
+      "turn_ids": [
+        1931981,
+        1931981
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-b0ed18fcd1061be1958ccaceecac6aba",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 27207,
+      "turn_ids": [
+        1914210,
+        1914210
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-6125dba84e1c66263fcb3a465372901d",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 37062,
+      "turn_ids": [
+        1944037,
+        1944037
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "ar"
+    },
+    {
+      "group_id": "wildchat-3defa3026d6fae7be1d07e2b804e5570",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 9169,
+      "turn_ids": [
+        1860087,
+        1860087
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-ad85f4a06794f9aa98b9aaae21becee6",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 38118,
+      "turn_ids": [
+        1947611,
+        1947611
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-735de9d27e6d18b8a0de0f5e06a35ff2",
+      "shard": "train-00008-of-00014.parquet",
+      "row": 35016,
+      "turn_ids": [
+        1761212,
+        1761212
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-f77eb23bcc13d548341566e45b4e56ce",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 31612,
+      "turn_ids": [
+        1928154,
+        1928154
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-3d7bab6f940aaf11b995bb848c921252",
+      "shard": "train-00006-of-00014.parquet",
+      "row": 40325,
+      "turn_ids": [
+        1484426,
+        1484426
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-c3c4b31dfbb8b6cc99912b879779aaea",
+      "shard": "train-00008-of-00014.parquet",
+      "row": 52676,
+      "turn_ids": [
+        1811483,
+        1811483
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-b3e760825ba8fb6a2acbc4ebb9547f6f",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 24045,
+      "turn_ids": [
+        1904264,
+        1904264
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-11d968b5f9611fd106a20fa0a5937e07",
+      "shard": "train-00008-of-00014.parquet",
+      "row": 40221,
+      "turn_ids": [
+        1774849,
+        1774849
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-d7e030953eaa5c48e501d5d3ec53d19b",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 4906,
+      "turn_ids": [
+        1846717,
+        1846717
+      ],
+      "model": "gpt-3.5-turbo-0613",
+      "language": "th"
+    },
+    {
+      "group_id": "wildchat-1fbbf5bd665ad8d8f49d178b82b9bc3e",
+      "shard": "train-00009-of-00014.parquet",
+      "row": 48504,
+      "turn_ids": [
+        1981368,
+        1981368
+      ],
+      "model": "gpt-4-1106-preview",
+      "language": "th"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "Model.SpanBounds",
+  "declarations": [
+    {
+      "name": "SpanBounds.bounds_iff_fits",
+      "kind": "theorem",
+      "type": "∀ (start stop : Int) (length : Nat), SpanBounds.validBounds start stop length = true ↔ SpanBounds.fits start stop length",
+      "typeHash": "857e06ccf320df126703267641a93f1479f78e0708ad57262d2c6b701723157b",
+      "valueHash": null
+    },
+    {
+      "name": "SpanBounds.fits",
+      "kind": "definition",
+      "type": "Int → Int → Nat → Prop",
+      "typeHash": "a5dd9a042651b053cfa65705a502a5eadca344c4cc155b0e2f6cf50e372398d7",
+      "valueHash": "d3d565ce7e4aae750c5c80dff58e58a4785c2d7c8a32a86e8e87d3a383b421e8"
+    },
+    {
+      "name": "SpanBounds.instDecidableFits",
+      "kind": "definition",
+      "type": "(start stop : Int) → (length : Nat) → Decidable (SpanBounds.fits start stop length)",
+      "typeHash": "c0532ee12e1dc9d2abf3be61fa4d7ba9fbe1b56d1fd39f232e8bfe1281fc4a91",
+      "valueHash": "3f3937955dca9470fe53700185e5042142ccea13deb1dbd40d52011a97b0558c"
+    },
+    {
+      "name": "SpanBounds.offsets",
+      "kind": "definition",
+      "type": "List Int",
+      "typeHash": "c2648b46630af3b2ad67dffe7e2741c6d339d686e5a48543a9d3cb71adc47c27",
+      "valueHash": "65c44dc9540bfb19688366535497c36e1ce21781086ab188bf44b05841cacdb0"
+    },
+    {
+      "name": "SpanBounds.validBounds",
+      "kind": "definition",
+      "type": "Int → Int → Nat → Bool",
+      "typeHash": "ac5548b482aed1295c1aa701aacb103208071be6987d05de2869587497cac45e",
+      "valueHash": "5678d4720fe46d7bdc0c94580bf545b8ef6cfdab29c9795ad1d0b864d78d8d5e"
+    }
+  ]
+}

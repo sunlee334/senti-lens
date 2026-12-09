@@ -1,0 +1,10 @@
+include examples/train.jsonl examples/eval.jsonl examples/test.jsonl
+include openspec/specs/sentiment-analysis/spec.md
+include examples/compare_queries.py examples/check_splits.py
+include data/emowoz-query/README.md data/emowoz-query/prepare.py data/emowoz-query/results.json
+include data/tydi-query-only/README.md data/tydi-query-only/restore.py data/tydi-query-only/manifest.json
+include data/wildchat-pilot/README.md data/wildchat-pilot/restore.py data/wildchat-pilot/compare_reviews.py data/wildchat-pilot/manifest.json
+include data/wildchat-expansion/README.md data/wildchat-expansion/manifest.json
+include data/wildchat-reserve/README.md data/wildchat-reserve/manifest.json
+include lean/lakefile.toml lean/lake-manifest.json lean/lean-toolchain
+recursive-include lean/Model *.lean *.mutations *.statements
