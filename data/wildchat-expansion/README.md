@@ -1,30 +1,33 @@
-# WildChat 추가 개발 표본
+# WildChat development sample
 
-영어·한국어·아랍어·태국어에서 실제 사용자 질문과 GPT 답변을 10쌍씩 추가했습니다. 각 행은 서로 다른 대화의 첫 사용자 발화와 바로 다음 AI 발화입니다. 로컬 원문은 `local/conversations.jsonl`에 있습니다. 미검수 상태를 나타내도록 질문 감성과 답변 평가 필드를 생략했습니다. 독립 검수와 모델 개발에 사용할 후보이며, 서비스 전체 분포나 최종 성능 추정에 필요한 대표 표본은 별도로 확보해야 합니다.
+This sample adds ten recorded user questions and GPT replies per language in English, Korean, Arabic, and Thai. Each row contains the first user turn and the immediately following assistant turn from a different conversation. The restored JSONL omits query and opinion labels to mark the rows as unreviewed. The sample supports model development and independent annotation. Its selection does not establish population frequencies or deployment accuracy.
 
-| 언어 | 대화 수 | 질문 길이 범위 | 질문만 384자 초과 | 질문+답변 길이 범위 | 질문+답변 384자 초과 |
+| Language | Pairs | Query length | Queries over 384 | Combined length | Pairs over 384 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 영어 | 10 | 33~636 | 1 | 125~3,848 | 9 |
-| 한국어 | 10 | 8~622 | 1 | 210~2,810 | 9 |
-| 아랍어 | 10 | 32~533 | 2 | 609~3,048 | 10 |
-| 태국어 | 10 | 21~93 | 0 | 108~2,532 | 8 |
+| English | 10 | 33 to 636 | 1 | 125 to 3,848 | 9 |
+| Korean | 10 | 8 to 622 | 1 | 210 to 2,810 | 9 |
+| Arabic | 10 | 32 to 533 | 2 | 609 to 3,048 | 10 |
+| Thai | 10 | 21 to 93 | 0 | 108 to 2,532 | 8 |
 
-길이는 원문의 유니코드 코드 포인트 수입니다. 길이 상한과 길이별 할당량을 두지 않았습니다. 서로 다른 주제에서 사실 질문·비교·추천·설명을 골랐고 모든 행에 답변이 있습니다.
+Lengths count original Unicode code points. Selection included factual questions, comparisons, recommendations, and explanations without length caps or length quotas.
 
-## 출처와 선정
+## Source and selection
 
-2026년 12월 9일, Allen Institute for AI의 WildChat-1M 고정 리비전에서 기존 파일럿에 쓰지 않은 6개 Parquet 파일을 조사했습니다. 표본은 번호 5·6·8·9의 4개 파일에서 나왔습니다. 두 발화의 역할, 언어 태그 일치, 비어 있지 않은 원문을 확인하고 가림 처리·유해 표시가 있는 대화와 연락처 등 일부 패턴을 제외했습니다. 영어·한국어·아랍어에는 일반 주제어를 사용했고, 태국어는 후보가 적어 주제어 제한을 두지 않았습니다. 질문과 답변을 원문 그대로 복원했으며, 발화별 언어는 원본의 자동 식별 결과를 사용합니다. [고정 원본](https://huggingface.co/datasets/allenai/WildChat-1M/tree/f12f35c1a0a6084770f68fa40a6167d36b1984e1) · [WildChat 논문](https://arxiv.org/abs/2405.01470)
+On December 9, 2026, the selection examined six Parquet files from the pinned WildChat-1M revision that the original pilot had not used. The selected rows came from shards 5, 6, 8, and 9. The selection checked turn roles, matching language tags, and nonblank text. It excluded conversations flagged as redacted or toxic and applied pattern filters for contact details. English, Korean, and Arabic used general topic keywords. The Thai pool was small enough to use without a keyword filter. Restored turns preserve source text and use the source's automatic language tags. [Pinned WildChat revision](https://huggingface.co/datasets/allenai/WildChat-1M/tree/f12f35c1a0a6084770f68fa40a6167d36b1984e1) · [WildChat paper](https://arxiv.org/abs/2405.01470)
 
-추가 40쌍은 기존 WildChat 80쌍과 대화 해시·첫 발화 ID가 모두 다릅니다. 프로젝트 예제, 기존 WildChat, TyDi QA 및 EmoWOZ 자료의 936행과도 NFKC·대소문자·공백 정규화 후 같은 질문은 0건입니다. 문장부호를 제거한 비교와 같은 언어에서 가장 유사한 질문도 점검했습니다. 변형·번역에 대해 의미상 독립성까지 보장하지 않으므로 후속 분할 때 다시 확인해야 합니다. [추출 행과 체크섬](manifest.json)
+All 40 conversation hashes and first-turn IDs differ from those in the 80-pair pilot. Comparison with the 936 rows then available across the authored examples, WildChat pilot, TyDi QA, and EmoWOZ found no matching questions after NFKC normalization, case folding, and whitespace normalization. The audit also compared text without punctuation and inspected the closest same-language questions. Check paraphrases and translations when assigning future splits. [Selected rows and checksums](manifest.json)
 
-WildChat 데이터베이스에는 ODC-By 1.0이 적용됩니다. 개별 발화에는 별도의 권리가 있을 수 있어 원문은 Git에서 제외하고 출처와 행 좌표를 남겼습니다. [데이터 카드](https://huggingface.co/datasets/allenai/WildChat-1M) · [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)
+## Restore
 
-## 복원
-
-새 체크아웃의 저장소 루트에서 실행합니다. 고정 원본의 SHA-256, 발화 ID와 역할, 추출한 JSONL의 SHA-256을 검사합니다. 기존 주석을 보호하도록 대상 디렉터리는 새 경로여야 합니다.
+Run this command from the repository root with `uv`. `uv` supplies the script's declared PyArrow dependency. The script verifies the source SHA-256 checksums, turn IDs, roles, and final JSONL checksum, then writes `data/wildchat-expansion/local/conversations.jsonl`. Choose a new destination to preserve existing annotations.
 
 ```bash
-uv run data/wildchat-pilot/restore.py data/wildchat-expansion/local --manifest data/wildchat-expansion/manifest.json
+uv run data/wildchat-pilot/restore.py data/wildchat-expansion/local \
+  --manifest data/wildchat-expansion/manifest.json
 ```
 
-원본 Parquet 파일을 이미 보유했다면 `--shard-dir 경로`를 추가하세요.
+If you already have the upstream Parquet files, add `--shard-dir PATH`. For the model's extraction counts and full-input comparison on these 40 replies and the initial 80, see the pilot report. [Long-input observations](../wildchat-pilot/README.md#long-input-observations)
+
+## Attribution and terms
+
+Allen Institute for AI distributes the WildChat database under ODC-By 1.0. Individual turns may carry separate rights. The repository provides row coordinates and provenance for restoration. [Dataset card](https://huggingface.co/datasets/allenai/WildChat-1M) · [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)

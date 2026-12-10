@@ -1,0 +1,56 @@
+{
+  "dataset": "nvidia/HelpSteer3",
+  "revision": "f6d145777bcbde96137596340fab89793acd1031",
+  "license": "CC-BY-4.0",
+  "files": {
+    "train.jsonl.gz": {
+      "sha256": "32b52e1d378f8dab1e4c9ae549da49a5d6fc0875aeafe3f9139e6053beb906bb",
+      "reviews": [
+        {"row": 30906, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 31194, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 31450, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 31584, "split": "dev", "labels": ["positive", "positive"]},
+        {"row": 31694, "split": "dev", "labels": ["positive", "positive"]},
+        {"row": 31846, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 32269, "split": "dev", "labels": ["neutral", null]},
+        {"row": 32298, "split": "train", "labels": ["positive", "positive"]},
+        {"row": 32445, "split": "dev", "labels": ["neutral", "neutral"]},
+        {"row": 32586, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 32795, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 32888, "split": "train", "labels": ["positive", "positive"]},
+        {"row": 33176, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 33210, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 33321, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 33392, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 33407, "split": "dev", "labels": ["neutral", "neutral"]},
+        {"row": 33498, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 33582, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 33984, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 34015, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 34520, "split": "dev", "labels": ["neutral", "neutral"]},
+        {"row": 34829, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 34949, "split": "dev", "labels": ["positive", "positive"]},
+        {"row": 34978, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 35806, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 36498, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 36642, "split": "dev", "labels": ["positive", "positive"]},
+        {"row": 36735, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 37003, "split": "train", "labels": ["neutral", "neutral"]},
+        {"row": 37737, "split": "dev", "labels": ["neutral", "neutral"]}
+      ]
+    },
+    "validation.jsonl.gz": {
+      "sha256": "cd0d8b6efd7869a44c1b5ff91701232062555829b3c838abfd770d7dab6c7861",
+      "reviews": [
+        {"row": 1634, "split": "test", "labels": ["neutral", "neutral"]},
+        {"row": 1660, "split": "test", "labels": ["neutral", "neutral"]},
+        {"row": 1684, "split": "test", "labels": ["neutral", "neutral"]},
+        {"row": 1703, "split": "test", "labels": ["positive", "positive"]},
+        {"row": 1728, "split": "test", "labels": [null, null]},
+        {"row": 1743, "split": "test", "labels": ["neutral", "neutral"]},
+        {"row": 1822, "split": "test", "labels": ["neutral", "neutral"]},
+        {"row": 1929, "split": "test", "labels": ["neutral", "positive"]}
+      ]
+    }
+  }
+}

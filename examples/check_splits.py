@@ -2,16 +2,12 @@
 
 import argparse
 import json
-import unicodedata
 from collections import Counter, defaultdict
 from itertools import combinations
 from pathlib import Path
 
 from senti_lens import load_jsonl
-
-
-def normalized(text):
-    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+from senti_lens.data import normalized_text
 
 
 def index_split(path):
@@ -19,8 +15,8 @@ def index_split(path):
     indices = {key: defaultdict(set) for key in ("group_ids", "queries", "query_answer_pairs")}
     query_languages, answer_languages = Counter(), Counter()
     for row in examples:
-        query = normalized(row.query)
-        answer = normalized(row.answer) if row.answer is not None else None
+        query = normalized_text(row.query)
+        answer = normalized_text(row.answer) if row.answer is not None else None
         indices["group_ids"][row.group_id].add(row.group_id)
         indices["queries"][query].add(row.group_id)
         indices["query_answer_pairs"][(query, answer)].add(row.group_id)

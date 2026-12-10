@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import io
 import math
 import os
 import pickle
@@ -13,8 +15,11 @@ from pathlib import Path
 
 import torch
 
-from .data import LABELS, Evaluation, Example, Span, normalize_inputs, prepare_examples, validate_span
-from .model import Link, Network, RoleProposals, hangul_jamo_ids
+from .data import (LABELS, VERDICT_LABELS, Evaluation, Example, Span, check_split_overlap, normalize_inputs,
+                   prepare_examples, query_fingerprint, validate_span)
+from .evaluation import select_verdict_threshold
+from .model import Link, Network, RoleProposals, hangul_jamo_ids, is_allocation_failure
+from .verdict import LEGACY_MODEL_FAMILY, MODEL_FAMILY, POSITION_MODEL_FAMILY, select_evidence, verdict_inputs
 
 
 def _check_length(query: str, answer: str | None, limit: int) -> None:
@@ -61,6 +66,9 @@ class Analyzer:
     def __init__(
         self, network: Network, vocabulary: dict[str, int], *, hidden_size: int,
         max_chars: int, training_groups: Iterable[str], answer_trained: bool,
+        query_trained: bool = True, verdict_model_version: str | None = None,
+        training_query_fingerprints: Iterable[str] = (), verdict_threshold: float = 0.5,
+        verdict_validation_groups: Iterable[str] = (), verdict_validation_query_fingerprints: Iterable[str] = (),
     ):
         self.network = network.eval()
         self.vocabulary = vocabulary
@@ -68,6 +76,12 @@ class Analyzer:
         self.max_chars = max_chars
         self.training_groups = frozenset(training_groups)
         self.answer_trained = answer_trained
+        self.query_trained = query_trained
+        self.verdict_model_version = verdict_model_version
+        self.training_query_fingerprints = frozenset(training_query_fingerprints)
+        self.verdict_threshold = verdict_threshold
+        self.verdict_validation_groups = frozenset(verdict_validation_groups)
+        self.verdict_validation_query_fingerprints = frozenset(verdict_validation_query_fingerprints)
 
     def _encode(self, text: str | None) -> torch.Tensor:
         text = text or ""
@@ -104,7 +118,7 @@ class Analyzer:
         gold_evidence: tuple[Span, ...] | None = None,
         gold_evidence_forced: tuple[Span, ...] | None = None,
         gold_links: tuple[Link, ...] | None = None, long_input: bool = False,
-    ) -> tuple[str, list[Evaluation] | None]:
+    ) -> tuple[str | None, list[Evaluation] | None]:
         """Return raw character offsets, optionally constraining extraction for diagnostics."""
         query, answer, tile_size = self._prediction_inputs(query, answer, long_input)
         _validate_diagnostics(query, answer, gold_evidence, gold_evidence_forced, gold_links)
@@ -114,15 +128,73 @@ class Analyzer:
             gold_evidence=gold_evidence, gold_evidence_forced=gold_evidence_forced,
             gold_links=gold_links, **options,
         )
-        return LABELS[query_id], records if answer is not None else None
+        return (LABELS[query_id] if self.query_trained else None,
+                records if answer is not None else None)
+
+    @torch.inference_mode()
+    def predict_answer_verdict(self, query: str, answer: str | None = None, *, long_input: bool = False) -> dict:
+        """Classify a whole answer with its query, independently of the other tasks."""
+        query, answer = normalize_inputs(query, answer)
+        length = len(query) + len(answer or "")
+        result = {
+            "status": "unavailable", "label": None, "evidence_spans": [], "reason": "missing_answer",
+            "model_version": self.verdict_model_version, "input_chars": length,
+            "max_chars": self.max_chars, "long_input_used": False,
+        }
+        if answer is None:
+            return result
+        if self.verdict_model_version is None:
+            return {**result, "status": "unsupported", "reason": "checkpoint_has_no_answer_verdict"}
+        if length > self.max_chars and not long_input:
+            return {**result, "status": "failed", "reason": "input_too_long"}
+        result["long_input_used"] = length > self.max_chars
+        try:
+            inputs = verdict_inputs(query, answer, family=self.verdict_model_version.split(":", 1)[0])
+            logits, attention = self.network.predict_verdict(self._encode(query), self._encode(answer), inputs)
+        except (MemoryError, RuntimeError) as error:
+            if not is_allocation_failure(error):
+                raise
+            return {**result, "status": "failed", "reason": "out_of_memory"}
+        if not (logits.isfinite().all() and attention.isfinite().all()):
+            return {**result, "status": "failed", "reason": "non_finite_scores"}
+
+        confidence, prediction = logits.softmax(0).max(0)
+        label = VERDICT_LABELS[int(prediction)]
+        if label != "needs_review" and float(confidence) < self.verdict_threshold:
+            return {**result, "status": "needs_review", "reason": "low_confidence"}
+        result["evidence_spans"] = [
+            {**asdict(span), "text": answer[span.start:span.end]}
+            for span in select_evidence(answer, inputs.spans, attention, query=query)
+        ]
+        if label == "needs_review":
+            return {**result, "status": "needs_review", "reason": "insufficient_context"}
+        return {**result, "status": "classified", "label": label, "reason": "model_prediction"}
 
     def analyze(
         self, query: str, answer: str | None = None, *, include_spans: bool = False,
-        long_input: bool = False,
+        long_input: bool = False, include_answer_verdict: bool = False,
     ) -> dict:
         """Return original text; include_spans adds optional source/start/end diagnostics."""
         options = {"long_input": True} if long_input else {}
-        sentiment, records = self.predict_records(query, answer, **options)
+        result = {}
+        if include_answer_verdict:
+            query, answer = normalize_inputs(query, answer)
+            result["answer_verdict"] = self.predict_answer_verdict(query, answer, **options)
+            sentiment, records = None, None
+            if long_input or len(query) <= self.max_chars:
+                extract = self.answer_trained and answer is not None and (
+                    long_input or len(query) + len(answer) <= self.max_chars
+                )
+                if self.query_trained or extract:
+                    try:
+                        sentiment, records = self.predict_records(query, answer if extract else None, **options)
+                    except (MemoryError, RuntimeError) as error:
+                        if not is_allocation_failure(error):
+                            raise
+                        tasks = {"query_sentiment": self.query_trained, "answer_evaluations": extract}
+                        result["analysis_failures"] = {task: "out_of_memory" for task, active in tasks.items() if active}
+        else:
+            sentiment, records = self.predict_records(query, answer, **options)
         rendered = []
         for record in records or ():
             fields = {"target": record.target, "aspect": record.aspect, "evidence": record.evidence}
@@ -140,7 +212,7 @@ class Analyzer:
                     for name, span in fields.items()
                 }
             rendered.append(item)
-        return {"query_sentiment": sentiment, "answer_evaluations": None if records is None else rendered}
+        return {"query_sentiment": sentiment, "answer_evaluations": None if records is None else rendered, **result}
 
     def save(self, path: str | Path) -> None:
         """Atomically replace the destination only after the whole checkpoint is written."""
@@ -155,6 +227,13 @@ class Analyzer:
             "hangul_jamo": self.network.hangul_jamo,
             "answer_trained": self.answer_trained, "weights": self.network.state_dict(),
         }
+        if self.verdict_model_version is not None:
+            payload.update(format=3, query_trained=self.query_trained,
+                           verdict_model_version=self.verdict_model_version,
+                           training_query_fingerprints=sorted(self.training_query_fingerprints),
+                           verdict_threshold=self.verdict_threshold,
+                           verdict_validation_groups=sorted(self.verdict_validation_groups),
+                           verdict_validation_query_fingerprints=sorted(self.verdict_validation_query_fingerprints))
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             temporary = Path(tmp.name)
         try:
@@ -169,10 +248,18 @@ class Analyzer:
             payload = torch.load(path, weights_only=True, map_location="cpu")
         except (EOFError, pickle.UnpicklingError, RuntimeError) as exc:
             raise ValueError(f"Cannot read checkpoint {path}. Expected a complete SentiLens .pt file.") from exc
-        if not isinstance(payload, dict) or payload.get("format") not in (1, 2):
+        if not isinstance(payload, dict) or payload.get("format") not in (1, 2, 3):
             raise ValueError("Unsupported SentiLens checkpoint format.")
         if payload.get("labels") != list(LABELS):
             raise ValueError("Checkpoint sentiment labels do not match this version.")
+        has_verdict = payload["format"] == 3
+        version = payload.get("verdict_model_version") if has_verdict else None
+        family, _, digest = version.partition(":") if isinstance(version, str) else (None, "", "")
+        if has_verdict and (family not in (LEGACY_MODEL_FAMILY, POSITION_MODEL_FAMILY, MODEL_FAMILY) or not digest):
+            raise ValueError("Unsupported answer verdict model version.")
+        threshold = payload.get("verdict_threshold", 0.5) if has_verdict else 0.5
+        if type(threshold) not in (int, float) or not 0.5 <= threshold <= 0.95:
+            raise ValueError("Invalid answer verdict confidence threshold in checkpoint.")
         # Loading trained parameters should not change the caller's RNG sequence.
         with torch.random.fork_rng(devices=[]):
             net = Network(
@@ -180,12 +267,19 @@ class Analyzer:
                 contrastive_links=payload.get("contrastive_links", False),
                 char_dropout=payload.get("char_dropout", 0.0),
                 hangul_jamo=payload.get("hangul_jamo", False),
+                verdict_family=family,
             )
         net.load_state_dict(payload["weights"])
         return cls(
             net, payload["vocabulary"], hidden_size=payload["hidden_size"],
             max_chars=payload["max_chars"], training_groups=payload["training_groups"],
             answer_trained=payload["answer_trained"],
+            query_trained=payload["query_trained"] if has_verdict else True,
+            verdict_model_version=version,
+            training_query_fingerprints=payload["training_query_fingerprints"] if has_verdict else (),
+            verdict_threshold=threshold,
+            verdict_validation_groups=payload.get("verdict_validation_groups", ()) if has_verdict else (),
+            verdict_validation_query_fingerprints=payload.get("verdict_validation_query_fingerprints", ()) if has_verdict else (),
         )
 
 
@@ -193,26 +287,43 @@ def train(
     examples: Iterable[Example], *, epochs: int = 24, hidden_size: int = 48,
     learning_rate: float = 0.003, max_chars: int = 384, seed: int = 17,
     contrastive_links: bool = False, char_dropout: float = 0.0, hangul_jamo: bool = False,
+    verdict_validation: Iterable[Example] | None = None,
     on_epoch: Callable[[int, float], None] | None = None,
 ) -> Analyzer:
-    """Fit both tasks from scratch on annotated examples, or query-only when answers are absent."""
+    """Fit the tasks with reviewed labels, including standalone whole-answer verdicts."""
     if type(epochs) is not int or epochs < 1 or not math.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError("epochs and learning_rate must be positive.")
     if type(hidden_size) is not int or hidden_size < 1:
         raise ValueError("hidden_size must be a positive integer.")
     if type(max_chars) is not int or max_chars <= 0:
         raise ValueError("max_chars must be a positive integer.")
-    rows = [r for r in prepare_examples(examples) if r.query_sentiment is not None or r.evaluations is not None]
-    if not any(row.query_sentiment is not None for row in rows):
-        raise ValueError("Training needs at least one reviewed query sentiment.")
+    rows = [r for r in prepare_examples(examples) if r.query_sentiment is not None or r.evaluations is not None
+            or (r.answer_verdict is not None and r.answer is not None)]
+    query_trained = any(row.query_sentiment is not None for row in rows)
+    verdict_trained = any(row.answer_verdict is not None and row.answer is not None for row in rows)
+    if not (query_trained or verdict_trained):
+        raise ValueError("Training needs at least one reviewed query sentiment or nonblank answer verdict.")
+    training_groups = {row.group_id for row in rows}
+    fingerprints = {query_fingerprint(row.query) for row in rows} if verdict_trained else set()
+    validation = []
+    if verdict_validation is not None:
+        if not verdict_trained:
+            raise ValueError("Verdict calibration requires reviewed training verdicts.")
+        validation = prepare_examples(verdict_validation)
+        check_split_overlap(validation, training_groups, fingerprints, split="Calibration", reference="training")
+        if set(LABELS) - {row.answer_verdict.label for row in validation if row.answer_verdict is not None}:
+            raise ValueError("Verdict calibration requires reviewed examples of all three sentiment labels.")
+
+    def reviewed_answer(row: Example) -> str | None:
+        return row.answer if row.evaluations is not None or row.answer_verdict is not None else None
+
     for row in rows:
-        _check_length(row.query, row.answer if row.evaluations is not None else None, max_chars)
+        _check_length(row.query, reviewed_answer(row), max_chars)
 
     chars = set()
     for row in rows:
         chars.update(row.query)
-        if row.evaluations is not None:
-            chars.update(row.answer or "")
+        chars.update(reviewed_answer(row) or "")
     vocabulary = {ch: idx for idx, ch in enumerate(sorted(c for c in chars if not c.isspace()), 2)}
     order = list(range(len(rows)))
     rng = random.Random(seed)
@@ -220,16 +331,23 @@ def train(
         torch.random.default_generator.manual_seed(seed)
         analyzer = Analyzer(
             Network(len(vocabulary) + 2, hidden_size, contrastive_links=contrastive_links,
-                    char_dropout=char_dropout, hangul_jamo=hangul_jamo),
+                    char_dropout=char_dropout, hangul_jamo=hangul_jamo,
+                    verdict_family=MODEL_FAMILY if verdict_trained else None),
             vocabulary, hidden_size=hidden_size,
-            max_chars=max_chars, training_groups={r.group_id for r in rows},
+            max_chars=max_chars, training_groups=training_groups,
             answer_trained=any(r.evaluations is not None for r in rows),
+            query_trained=query_trained,
+            training_query_fingerprints=fingerprints,
         )
-        batches = [
-            (analyzer._encode(r.query), analyzer._encode(r.answer if r.evaluations is not None else None),
-             LABELS.index(r.query_sentiment) if r.query_sentiment is not None else None, r.evaluations)
-            for r in rows
-        ]
+        batches = []
+        for row in rows:
+            verdict = None
+            if row.answer_verdict is not None and row.answer is not None:
+                verdict = (VERDICT_LABELS.index(row.answer_verdict.label or row.answer_verdict.status),
+                           verdict_inputs(row.query, row.answer, row.answer_verdict.evidence_spans))
+            query_id = LABELS.index(row.query_sentiment) if row.query_sentiment is not None else None
+            batches.append((analyzer._encode(row.query), analyzer._encode(reviewed_answer(row)),
+                            query_id, row.evaluations, verdict))
         net = analyzer.network.train()
         optimizer = torch.optim.AdamW(net.parameters(), lr=learning_rate)
         for epoch in range(1, epochs + 1):
@@ -247,4 +365,22 @@ def train(
             if on_epoch is not None:
                 on_epoch(epoch, total / len(rows))
         net.eval()
+    if verdict_trained:
+        if validation:
+            scores = []
+            for row in validation:
+                if row.answer is None or row.answer_verdict is None:
+                    continue
+                inputs = verdict_inputs(row.query, row.answer)
+                logits, _ = net.predict_verdict(analyzer._encode(row.query), analyzer._encode(row.answer), inputs)
+                if not logits.isfinite().all():
+                    raise ValueError("Non-finite verdict scores on calibration data.")
+                confidence, index = logits.softmax(0).max(0)
+                scores.append((row.answer_verdict.label, VERDICT_LABELS[int(index)], float(confidence)))
+            analyzer.verdict_threshold = select_verdict_threshold(scores)
+            analyzer.verdict_validation_groups = frozenset(row.group_id for row in validation)
+            analyzer.verdict_validation_query_fingerprints = frozenset(query_fingerprint(row.query) for row in validation)
+        buffer = io.BytesIO()
+        torch.save((vocabulary, max_chars, hangul_jamo, analyzer.verdict_threshold, net.state_dict()), buffer)
+        analyzer.verdict_model_version = f"{MODEL_FAMILY}:{hashlib.sha256(buffer.getbuffer()).hexdigest()}"
     return analyzer

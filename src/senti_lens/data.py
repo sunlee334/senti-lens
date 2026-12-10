@@ -1,12 +1,15 @@
 """Read UTF-8 JSONL annotations with source-local Unicode character offsets."""
 
+import hashlib
 import json
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 LABELS = ("negative", "neutral", "positive")
 LANGUAGES = ("en", "ko", "ar", "th", "mixed")
+VERDICT_LABELS = (*LABELS, "needs_review")
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,13 @@ class Evaluation:
 
 
 @dataclass(frozen=True)
+class VerdictAnnotation:
+    status: str
+    label: str | None
+    evidence_spans: tuple[Span, ...] = ()
+
+
+@dataclass(frozen=True)
 class Example:
     query: str
     answer: str | None
@@ -37,6 +47,27 @@ class Example:
     answer_kind: str | None = None
     query_only_target: bool | None = None
     query_review: str | None = None
+    answer_verdict: VerdictAnnotation | None = None
+    observation_id: str | None = None
+
+
+def normalized_text(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+def query_fingerprint(query: str) -> str:
+    return hashlib.sha256(normalized_text(query).encode("utf-8")).hexdigest()
+
+
+def check_split_overlap(rows: list[Example], groups: Iterable[str], fingerprints: Iterable[str], *,
+                        split: str, reference: str) -> None:
+    overlap = {row.group_id for row in rows}.intersection(groups)
+    if overlap:
+        raise ValueError(f"{split} groups also appear in {reference}: {sorted(overlap)}")
+    if fingerprints:
+        repeated = {row.group_id for row in rows if query_fingerprint(row.query) in fingerprints}
+        if repeated:
+            raise ValueError(f"Normalized {split.lower()} queries also appear in {reference}: {sorted(repeated)}")
 
 
 def valid_bounds(start: int, end: int, length: int) -> bool:
@@ -73,7 +104,8 @@ def validate_span(span: Span, field: str, query: str, answer: str) -> Span:
     """Check a source-local diagnostic or annotation span against the original input."""
     if not isinstance(span, Span):
         raise ValueError(f"{field} must be a Span")
-    allowed = ("answer",) if field == "evidence" else ("query", "answer")
+    answer_only = field in ("evidence", "answer_verdict.evidence_spans")
+    allowed = ("answer",) if answer_only else ("query", "answer")
     _choice(span.source, allowed, f"{field}.source")
     start, end = span.start, span.end
     text = query if span.source == "query" else answer
@@ -91,10 +123,22 @@ def _span(obj, field: str) -> Span:
     return Span(**obj)
 
 
+def _verdict(obj) -> VerdictAnnotation | None:
+    if obj is None:
+        return None
+    _fields(obj, "answer_verdict", ("status", "label"), ("evidence_spans",))
+    raw_spans = obj.get("evidence_spans", [])
+    if not isinstance(raw_spans, list):
+        raise ValueError("answer_verdict.evidence_spans must be a list")
+    spans = tuple(_span(span, "answer_verdict.evidence_spans") for span in raw_spans)
+    return VerdictAnnotation(obj["status"], obj["label"], spans)
+
+
 def _parse(row: dict) -> Example:
     _fields(row, "example", ("query", "query_language", "group_id"), (
         "answer", "answer_language", "query_sentiment", "answer_evaluations",
         "query_holder", "answer_kind", "query_only_target", "query_review",
+        "answer_verdict", "observation_id",
     ))
     raw = row.get("answer_evaluations")
     records = None
@@ -120,7 +164,30 @@ def _parse(row: dict) -> Example:
         tuple(records) if records is not None else None, row["query_language"],
         row.get("answer_language"), row["group_id"], row.get("query_holder"),
         row.get("answer_kind"), row.get("query_only_target"), row.get("query_review"),
+        _verdict(row.get("answer_verdict")), row.get("observation_id"),
     )
+
+
+def _validate_verdict(verdict: VerdictAnnotation, query: str, answer: str | None) -> VerdictAnnotation:
+    if not isinstance(verdict, VerdictAnnotation):
+        raise ValueError("answer_verdict must be a VerdictAnnotation")
+    status = _choice(verdict.status, ("classified", "needs_review", "unavailable"), "answer_verdict.status")
+    if status == "classified":
+        _choice(verdict.label, LABELS, "answer_verdict.label")
+    elif verdict.label is not None:
+        raise ValueError(f"answer_verdict.label must be null for {status}")
+    if (answer is None) != (status == "unavailable"):
+        raise ValueError("answer_verdict.status must be unavailable exactly when the answer is blank or absent")
+    spans = verdict.evidence_spans
+    if not isinstance(spans, tuple):
+        raise ValueError("answer_verdict.evidence_spans must be a tuple of spans")
+    if spans and answer is None:
+        raise ValueError("answer_verdict.evidence_spans require a nonblank answer")
+    for span in spans:
+        validate_span(span, "answer_verdict.evidence_spans", query, answer)
+    if len(set(spans)) != len(spans):
+        raise ValueError("duplicate answer_verdict.evidence_spans")
+    return replace(verdict, evidence_spans=tuple(sorted(spans, key=lambda span: (span.start, span.end))))
 
 
 def _validate_example(example: Example) -> Example:
@@ -129,6 +196,10 @@ def _validate_example(example: Example) -> Example:
     query, answer = normalize_inputs(example.query, example.answer)
     if not isinstance(example.group_id, str) or not example.group_id.strip():
         raise ValueError("group_id must be a nonblank string")
+    if example.observation_id is not None and (
+        not isinstance(example.observation_id, str) or not example.observation_id.strip()
+    ):
+        raise ValueError("observation_id must be a nonblank string")
     _choice(example.query_language, LANGUAGES, "query_language")
     if answer is not None:
         _choice(example.answer_language, LANGUAGES, "answer_language")
@@ -176,7 +247,10 @@ def _validate_example(example: Example) -> Example:
             raise ValueError("query_only_target requires a boolean and a reviewed answer")
         if example.query_only_target and not any(r.target and r.target.source == "query" for r in evaluations):
             raise ValueError("query_only_target=true requires a query-source target")
-    return replace(example, answer=answer) if answer != example.answer else example
+    verdict = example.answer_verdict
+    if verdict is not None:
+        verdict = _validate_verdict(verdict, query, answer)
+    return replace(example, answer=answer, answer_verdict=verdict)
 
 
 def _unique_keys(pairs):
@@ -191,6 +265,7 @@ def _unique_keys(pairs):
 _ANNOTATION_FIELDS = (
     "query_language", "answer_language", "query_sentiment", "query_review",
     "evaluations", "query_holder", "answer_kind", "query_only_target",
+    "answer_verdict",
 )
 
 
@@ -223,6 +298,14 @@ def _merge_observation(rows: list[tuple[str, Example]]) -> Example:
                 if field == "evaluations" and set(values[field]) == set(value):
                     values[field] = tuple(sorted(value, key=_record_order))
                     continue
+                if field == "answer_verdict":
+                    previous = values[field]
+                    if not previous.evidence_spans or not value.evidence_spans:
+                        if (previous.status, previous.label) == (value.status, value.label):
+                            if value.evidence_spans:
+                                values[field] = value
+                                origins[field] = location
+                            continue
                 name = "answer_evaluations" if field == "evaluations" else field
                 raise ValueError(f"{location}: conflicting {name} (also supplied at {origins[field]})")
         if "query_sentiment" in origins and "query_review" in origins:
@@ -238,8 +321,12 @@ def _collect(rows: Iterable[tuple[str, Example]], *, merge_complementary: bool) 
             row = _validate_example(row)
         except ValueError as exc:
             raise ValueError(f"{location}: {exc}") from exc
-        key = row.group_id, row.query, row.answer
+        key = (row.group_id, row.observation_id) if row.observation_id is not None else (
+            row.group_id, row.query, row.answer,
+        )
         group = observations.setdefault(key, [])
+        if group and (row.query, row.answer) != (group[0][1].query, group[0][1].answer):
+            raise ValueError(f"{location}: observation_id has different input text (first at {group[0][0]})")
         if group and not merge_complementary:
             raise ValueError(f"{location}: duplicate group observation (first at {group[0][0]})")
         group.append((location, row))

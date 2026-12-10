@@ -1,4 +1,4 @@
-"""Character-level query classification and span-based opinion extraction."""
+"""Character encoding, sentiment classification, and span-based opinion extraction."""
 
 from __future__ import annotations
 
@@ -12,9 +12,15 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 from .data import LABELS, Evaluation, Span
+from .verdict import LEGACY_MODEL_FAMILY, VerdictHead, VerdictInputs
 
 Link = tuple[Span | None, Span | None, Span]
 SPAN_ROLES = ("target", "aspect", "evidence")
+
+
+def is_allocation_failure(error: BaseException) -> bool:
+    return (isinstance(error, (MemoryError, torch.OutOfMemoryError))
+            or "DefaultCPUAllocator: can't allocate memory" in str(error))
 
 
 @dataclass(frozen=True)
@@ -141,7 +147,7 @@ class Network(nn.Module):
     proposal_limit = 12
 
     def __init__(self, vocab_size: int, hidden_size: int, *, contrastive_links: bool = False,
-                 char_dropout: float = 0.0, hangul_jamo: bool = False):
+                 char_dropout: float = 0.0, hangul_jamo: bool = False, verdict_family: str | None = None):
         super().__init__()
         if not 0 <= char_dropout <= 1:
             raise ValueError("char_dropout must be between 0 and 1.")
@@ -170,6 +176,9 @@ class Network(nn.Module):
         )
         self.jamo_embedding = (
             nn.Embedding(len(_JAMO_IDS) + 1, hidden_size, padding_idx=0) if hangul_jamo else None
+        )
+        self.verdict_head = (
+            VerdictHead(hidden_size, target_regions=verdict_family != LEGACY_MODEL_FAMILY) if verdict_family else None
         )
 
     def _encode(self, ids: Tensor, *, training: bool = False) -> Tensor:
@@ -299,20 +308,34 @@ class Network(nn.Module):
         return self.relations(features)
 
     def loss(self, query_ids: Tensor, answer_ids: Tensor, query_label: int | None,
-             evaluations: tuple[Evaluation, ...] | None) -> Tensor:
+             evaluations: tuple[Evaluation, ...] | None,
+             verdict: tuple[int, VerdictInputs] | None = None) -> Tensor:
         query = self._encode(query_ids, training=True)
         loss = query.new_zeros(())
         if query_label is not None:
             label = query_ids.new_tensor([query_label])
             loss = F.cross_entropy(self.query_head(query.mean(0)).unsqueeze(0), label)
-        if evaluations is None:
+        if evaluations is None and verdict is None:
             if query_label is None:
                 raise ValueError("This example has no reviewed labels")
             return loss
         if answer_ids.numel() == 0:
-            raise ValueError("Reviewed answer evaluations require a nonempty answer")
+            raise ValueError("Reviewed answer labels require a nonempty answer")
 
-        states = self._features(query, self._encode(answer_ids, training=True))
+        answer = self._encode(answer_ids, training=True) if evaluations is not None else None
+        if verdict is not None:
+            expected, inputs = verdict
+            verdict_answer = answer
+            if verdict_answer is None or inputs.visible_positions is not None:
+                verdict_answer = self._encode(inputs.model_answer_ids(answer_ids), training=True)
+            logits, attention = self.verdict_head(query, verdict_answer, inputs)
+            loss = loss + F.cross_entropy(logits, query_ids.new_tensor(expected))
+            if inputs.evidence is not None:
+                loss = loss + F.cross_entropy(attention, inputs.evidence.to(attention))
+        if evaluations is None:
+            return loss
+
+        states = self._features(query, answer)
         scores = self._span_scores(states, query_ids, answer_ids)
         gold = {(row.target, row.aspect, row.evidence): row.sentiment for row in evaluations}
         candidates = []
@@ -351,6 +374,11 @@ class Network(nn.Module):
             polarities = query_ids.new_tensor([LABELS.index(gold[links[i]]) for i in positives])
             loss = loss + F.cross_entropy(relation[positives, 1:], polarities)
         return loss
+
+    @torch.inference_mode()
+    def predict_verdict(self, query_ids: Tensor, answer_ids: Tensor,
+                        inputs: VerdictInputs) -> tuple[Tensor, Tensor]:
+        return self.verdict_head(self._encode(query_ids), self._encode(inputs.model_answer_ids(answer_ids)), inputs)
 
     @torch.inference_mode()
     def proposal_spans(self, query_ids: Tensor, answer_ids: Tensor, *,

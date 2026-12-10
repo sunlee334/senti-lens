@@ -1,0 +1,8 @@
+{"group_id":"dev-flute","query_language":"ko","answer_language":"ko","query":"이 플루트는 초보 합주에 알맞나요?","answer":"음정이 자주 흔들리고 저음이 막혀서 처음 합주할 때 쓰기는 어렵습니다.","answer_verdict":{"status":"classified","label":"negative"}}
+{"group_id":"dev-boiler","query_language":"ko","answer_language":"ko","query":"이 보일러를 난방 면적이 큰 집에 써도 되나요?","answer":"출력이 부족해 큰 집은 원하는 온도까지 데울 수 없습니다. 그 용도로는 권하지 않아요.","answer_verdict":{"status":"classified","label":"negative"}}
+{"group_id":"dev-dehumidifier","query_language":"ko","answer_language":"ko","query":"이 제습기는 지하 창고에 쓰기 좋아요?","answer":"연속 배수로 물통을 비울 필요가 없고 습기를 잘 잡아 창고용으로 추천합니다.","answer_verdict":{"status":"classified","label":"positive"}}
+{"group_id":"dev-watercolor","query_language":"ko","answer_language":"ko","query":"이 종이로 수채화를 그려도 괜찮나요?","answer":"물을 많이 써도 종이가 휘지 않아 수채화를 그릴 때 알맞습니다.","answer_verdict":{"status":"classified","label":"positive"}}
+{"group_id":"dev-distance","query_language":"ko","answer_language":"ko","query":"역에서 식물원까지 몇 정거장인가요?","answer":"역 앞 정류장에서 시내버스를 타면 식물원 입구가 네 번째 정류장입니다.","answer_verdict":{"status":"classified","label":"neutral"}}
+{"group_id":"dev-rubber","query_language":"ko","answer_language":"ko","query":"도장 잉크가 떨어지면 어떻게 보충하나요?","answer":"뚜껑을 열고 압축 패드에 잉크를 세 방울 떨어뜨린 뒤 뚜껑을 닫으세요.","answer_verdict":{"status":"classified","label":"neutral"}}
+{"group_id":"dev-screws","query_language":"ko","answer_language":"ko","query":"이 부품은 언제 바꾸면 좋나요?","answer":"어떤 부품인지 알아야 교체 시점을 알려드릴 수 있습니다.","answer_verdict":{"status":"needs_review","label":null}}
+{"group_id":"dev-adapter","query_language":"ko","answer_language":"ko","query":"그 연결 방식이 더 나은가요?","answer":"비교하는 연결 방식과 연결할 기기를 알려주세요.","answer_verdict":{"status":"needs_review","label":null}}

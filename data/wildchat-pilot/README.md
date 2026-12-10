@@ -1,79 +1,120 @@
-# WildChat 검수 파일럿
+# WildChat pilot for sentiment annotation
 
-실제 사용자가 입력한 첫 질문과 GPT가 반환한 첫 답변을 대화당 한 쌍씩 수집했습니다. 영어·한국어·아랍어·태국어 각 20쌍으로, 질문자의 감정과 답변의 대상별 평가를 독립 주석하기 위한 자료입니다. 원문에는 오답이나 어색한 표현도 그대로 남아 있습니다. [WildChat 데이터 카드](https://huggingface.co/datasets/allenai/WildChat-1M)
+The pilot contains 80 recorded conversations, 20 each in English, Korean, Arabic, and Thai. Each pair consists of the first user question and GPT's first reply. The pilot preserves the original wording, including mistakes, so reviewers can annotate the user's sentiment and the answer writer's opinions independently. A separate set of verdict annotations covers 25 Korean replies from the pilot and reserve. [WildChat dataset card](https://huggingface.co/datasets/allenai/WildChat-1M)
 
-## 파일과 복원
+## Restore the pilot
 
-| 파일 | 내용 |
-| --- | --- |
-| `local/pilot.jsonl` | 원문 80쌍. SentiLens의 `load_jsonl`로 읽을 수 있습니다. |
-| `local/reviewer-a.jsonl`, `local/reviewer-b.jsonl` | 각 언어에서 5쌍씩, 같은 20쌍을 서로 다른 순서로 제공하는 1차 독립 주석용 사본입니다. |
-| [manifest.json](manifest.json) | 원본 리비전, 파일별 SHA-256, 각 대화의 파일명·행 번호(0부터 시작)·두 발화 ID·모델명, 검수 표본 ID 및 파일럿 체크섬입니다. |
-
-원문과 주석 사본은 Git에서 제외하는 `local/`에 둡니다. 새 체크아웃에서는 저장소 루트에서 다음 명령으로 동일한 세 파일을 복원할 수 있습니다. 원본 파일을 하나씩 내려받고 체크섬을 검사합니다. 기존 주석을 보존하도록 새 디렉터리에만 씁니다.
+Run the following command from the repository root. It uses `uv` to run the script with its declared PyArrow dependency. The script downloads the pinned Parquet shards one at a time, checks their hashes, and verifies the extracted corpus. Use a new destination directory to protect existing reviews. If you have the source shards, add `--shard-dir PATH`.
 
 ```bash
 uv run data/wildchat-pilot/restore.py data/wildchat-pilot/local
 ```
 
-이미 원본 Parquet 파일이 있다면 `--shard-dir 경로`를 추가하세요. `pyarrow`는 복원할 때만 사용합니다.
+| File under `data/wildchat-pilot/` | Contents |
+| --- | --- |
+| `local/pilot.jsonl` | All 80 unannotated pairs, ready for `senti_lens.load_jsonl` |
+| `local/reviewer-a.jsonl`, `local/reviewer-b.jsonl` | The same 20 pairs (five per language) in a different order for each reviewer |
+| [manifest.json](manifest.json) | Source revision, shard hashes, filenames, zero-based row numbers, turn IDs, model names, review sample IDs, and corpus checksum |
+| [verdict-reviews-ko.json](verdict-reviews-ko.json) | Separate whole-answer annotations, keyed by conversation group |
 
-## 선정 방법
+## Korean whole-answer verdicts
 
-2026년 12월 9일, 공개 리비전 `f12f35c1a0a6084770f68fa40a6167d36b1984e1`의 14개 파일 중 번호 0·1·2·3·4·7·10·13을 조사했습니다. 원본에서 첫 두 발화의 역할이 사용자·AI 순서인지 확인하고, 발화별 언어 태그가 서로 일치하는 쌍을 사용했습니다. 원본에서 유해 콘텐츠 또는 개인정보 가림 처리 표시가 붙은 대화·발화는 제외했습니다. IP 해시, 위치, HTTP 헤더는 추출 파일에 담지 않았습니다.
+This evaluation uses the 20 Korean pilot pairs and the five Korean reserve pairs. Each has a different question and a recorded GPT-family reply. Codex assigned the reference verdicts in one pass before inspecting the verdict model's predictions. The sample has neither independent human adjudication nor repeated replies from multiple platforms for the same question. For a paired-answer evaluation, see the HelpSteer3 guide. [Reserve selection](../wildchat-reserve/README.md) · [Paired Korean model replies](../helpsteer3-verdict/README.md)
 
-후보는 질문 5~600자, 답변 4~3,600자로 제한하고 연락처 등 일부 패턴을 걸렀습니다. 영어·한국어·아랍어는 교육·여행·문화·기술 등 주제어로 범위를 좁혔습니다. 태국어는 후보가 적어 주제어 제한을 풀었습니다. 각 후보를 SHA-256(`sentilens-wildchat-pilot-v1/` + 원본 대화 해시) 순서로 살펴보며 같은 질문과 유사한 변형을 피하고, 일상적인 질문·추천·비교·사실 응답이 섞이도록 골랐습니다. 대화 그룹 80개와 질문 원문 80개가 모두 다릅니다. 발화의 철자, 공백, 줄바꿈을 보존했습니다.
-
-질문과 답변의 길이 합이 기본 한도인 384 유니코드 코드 포인트 이내인 사례 8개와 초과하는 사례 12개를 언어마다 선정했습니다. 1차 검수에는 언어별로 각 길이 구간에서 2개와 3개를 SHA-256(`blind1/` + 원본 대화 해시) 순서로 뽑았습니다. 파일럿의 긴 입력 비율 60%는 이 선정 기준에서 나온 값입니다.
-
-| 언어 | 대화 그룹 | 답변 있음 / 없음 | 질문 길이 중앙값 (최소~최대) | 질문만 384자 초과 | 질문+답변 384자 초과 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 영어 | 20 | 20 / 0 | 90.5 (41~561) | 2 | 12 |
-| 한국어 | 20 | 20 / 0 | 35 (5~102) | 0 | 12 |
-| 아랍어 | 20 | 20 / 0 | 40 (14~117) | 0 | 12 |
-| 태국어 | 20 | 20 / 0 | 23.5 (5~132) | 0 | 12 |
-
-## 원본에서 관찰한 길이
-
-아래는 주제와 길이를 선별하기 **전**의 집계입니다. 조사한 8개 파일에는 총 478,851개 대화가 있습니다. 첫 질문이 비어 있지 않고 위 가림·유해 표시가 없는 대화에서, 두 발화의 원본 언어 태그가 일치하는 첫 답변을 짝지었습니다. 같은 언어에서 질문을 NFKC·대소문자·공백 기준으로 비교해 중복이면 원본 파일 번호·행 순서상 첫 쌍을 사용했습니다. 길이는 그 쌍의 원문으로 계산했습니다.
-
-| 첫 발화 언어 | 첫 질문 수 (중복 포함) | 동일 언어의 서로 다른 질문·답변 쌍 | 그중 384자 초과 |
-| --- | ---: | ---: | ---: |
-| 영어 | 250,600 | 197,355 | 181,743 (92.1%) |
-| 한국어 | 1,054 | 841 | 590 (70.2%) |
-| 아랍어 | 6,564 | 5,479 | 4,303 (78.5%) |
-| 태국어 | 69 | 47 | 32 (68.1%) |
-
-첫 질문 집계에서 바로 뒤의 AI 답변이 누락된 사례는 네 언어 모두 0건이었습니다. 응답 누락, 언어가 섞인 입력, 서비스별 트래픽 분포는 별도 표본이 필요합니다. 특히 태국어의 길이 비율은 원본의 서로 다른 질문 47개에 기반합니다.
-
-## 검수와 이용 조건
-
-기존 104행으로 학습한 기본 모델(시드 17)에 원문 80쌍을 각각 입력했습니다. 각 언어에서 8쌍씩 처리했고 모두 빈 평가 목록을 출력했습니다. 나머지 12쌍씩은 384자 한도를 초과해 길이 오류를 반환했습니다. 처리된 32개 답변에 실제 평가가 얼마나 있는지 이중 주석이 완료돼야 오탐·누락을 판정할 수 있습니다.
-
-같은 체크포인트로 장문 옵션을 켜면 기존 파일럿 80쌍과 추가 40쌍이 모두 처리됩니다. 기본 한도를 넘은 총 84쌍을 검사하기 위해 기존 밀집 계산의 길이 제한만 일시적으로 높여 대조했습니다. 84쌍 전체에서 질문 감성과 답변의 순서·원문 구간·극성이 장문 계산 결과와 같았습니다. 기본 한도 이내의 36쌍도 기존 출력과 일치했습니다. [추가 표본](../wildchat-expansion/README.md)
-
-| 언어 | 입력 대화 | 기본 모드 처리 | 장문 옵션 처리 | 평가를 1건 이상 출력한 답변 | 출력한 평가 기록 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 영어 | 30 | 9 | 30 | 19 | 3,888 |
-| 한국어 | 30 | 9 | 30 | 7 | 492 |
-| 아랍어 | 30 | 8 | 30 | 13 | 1,398 |
-| 태국어 | 30 | 10 | 30 | 0 | 0 |
-
-가장 많은 평가를 출력한 영어 답변 하나에는 1,264개 기록이 붙었습니다. 후보 조합을 과도하게 연결했는지, 태국어에서 실제 평가 표현을 누락했는지 확인하려면 원문 정답이 필요합니다.
-
-공개 대안인 IssueBench의 사람이 주석한 영어 AI 답변 500건과 대조한 결과, 이 파일럿과 원문이 같은 질문 또는 답변은 0건이었습니다. IssueBench는 요청받아 작성한 글 전체가 특정 주제에 보이는 입장을 표시합니다. 이 라벨에는 AI가 직접 내린 판단의 대상·항목·근거 위치가 없어 파일럿의 답변 정답으로 사용할 수 없습니다. [IssueBench 고정 주석](https://github.com/paul-rottger/issuebench/blob/64d01a71c711f324d5acde7553cc250fc4a0be39/3_experiments/1_stance_classifier_evaluation/stance_annotations.csv)
-
-두 검수자는 각자 받은 사본에 질문 감성과 답변의 평가 대상·항목·근거·극성을 기록합니다. 최초 사본은 주석을 비워 둡니다. 질문 감성이 결정되면 `query_sentiment`에 라벨을 기록합니다. 검수 후에도 동률이면 질문 감성 라벨을 비우고 `"query_review": "tie"`를 기록합니다. 두 필드가 모두 비면 검수 여부는 미확인입니다. 전체 답변을 읽고 평가가 없음을 확인한 경우에만 `"answer_evaluations": []`를 기록합니다. 긴 답변도 전체 원문 기준으로 주석합니다. [SentiLens 주석 기준](../../README.md#자기-데이터에-라벨-붙이기)
-
-두 사본을 다음 명령으로 비교하면 원문·언어·그룹을 원본과 대조하고, 사본에 같은 그룹이 두 번 나오면 오류를 반환합니다. 보고서는 전체와 언어별로 다음 내용을 보여 줍니다.
-
-- `query.coverage_a`와 `coverage_b`는 검수자별 라벨·동률·미확인 건수를 표시합니다. 두 사람 모두 라벨을 정한 질문만 감성 일치율의 분모에 들어갑니다. 두 사람 모두 동률이면 `both_reviewed`와 `both_tied`에 포함합니다. 한 사람은 동률, 다른 사람은 라벨을 제출하면 `adjudication_groups`에 `query_review` 사유로 표시합니다.
-- `answer.exact_record_f1`은 두 사람 모두 검수한 답변의 평가 기록으로 계산합니다. 두 사람 모두 빈 목록을 제출하면 해당 답변은 공동 검수 건수에만 들어갑니다. 감성 일치율이나 F1의 분모가 0이면 점수는 `null`입니다.
-- `metadata`는 감정 주체(`query_holder`), 사실 설명 여부(`answer_kind`), 질문에만 나온 대상 여부(`query_only_target`)의 제출·일치·불일치 건수를 보여 줍니다. `false`도 제출한 값입니다. 두 사람이 제출한 값이 다르면 해당 그룹 ID와 항목 이름을 `adjudication_groups`에 기록합니다.
-- 질문 감성, 답변 평가, 보조 주석 중 한 사람만 제출한 항목은 `confirmation_groups`에 해당 항목과 미제출 검수자(`reviewer_a` 또는 `reviewer_b`)를 표시합니다. 한쪽만 제출한 값은 불일치 건수에서 제외합니다. 두 사람 모두 비운 항목은 확인 목록에서 생략합니다.
+After restoring the pilot, restore the reserve and join both files to the annotations. Skip a restoration step if you already have the corresponding verified directory.
 
 ```bash
-python data/wildchat-pilot/compare_reviews.py data/wildchat-pilot/local/reviewer-a.jsonl data/wildchat-pilot/local/reviewer-b.jsonl
+mkdir -p artifacts
+uv run data/wildchat-pilot/restore.py data/wildchat-reserve/local \
+  --manifest data/wildchat-reserve/manifest.json
+python data/wildchat-pilot/prepare_verdict_reviews.py \
+  data/wildchat-pilot/local/pilot.jsonl data/wildchat-reserve/local/conversations.jsonl \
+  > artifacts/verdict-wildchat-ko.jsonl
 ```
 
-이 파일럿은 Wenting Zhao, Xiang Ren, Jack Hessel, Claire Cardie, Yejin Choi, Yuntian Deng의 WildChat을 사용했습니다. WildChat 데이터베이스에는 ODC Attribution License 1.0이 적용됩니다. 개별 대화 내용의 권리는 별도로 다루므로, 저장소에는 복원에 필요한 식별자와 절차만 공개하도록 구성했습니다. [원본 데이터](https://huggingface.co/datasets/allenai/WildChat-1M/tree/f12f35c1a0a6084770f68fa40a6167d36b1984e1) · [WildChat 논문](https://arxiv.org/abs/2405.01470) · [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)
+Train the mixed checkpoint using the HelpSteer3 guide, then run the command below. It writes the status counts, per-class metrics, and per-group label shares to a local JSON file. [Mixed-checkpoint training](../helpsteer3-verdict/README.md#train-and-evaluate-the-mixed-checkpoint)
+
+```bash
+senti-lens evaluate artifacts/answer-verdict-mixed.pt artifacts/verdict-wildchat-ko.jsonl \
+  --long-input > artifacts/verdict-wildchat-report.json
+```
+
+| Metric on 25 replies | v2 synthetic baseline | v3 mixed checkpoint |
+| --- | ---: | ---: |
+| Classified replies, model / reviewer | 22 / 23 | 25 / 23 |
+| Three-class Macro F1 | 0.393 | 0.496 |
+| Positive-negative reversals | 0 | 0 |
+| Abstention rate | 12.0% | 0.0% |
+
+For the v2 baseline, 17 cases used long-input processing. The following historical class breakdown uses 22 model-classified and 23 reviewer-classified answers as the respective denominators.
+
+| v2 label | Precision | Recall | Model share | Reviewer share | Difference (percentage points) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Positive | 0.188 | 1.000 | 72.7% | 13.0% | +59.7 |
+| Neutral | 0.800 | 0.235 | 22.7% | 73.9% | −51.2 |
+| Negative | 1.000 | 0.333 | 4.5% | 13.0% | −8.5 |
+
+The v2 baseline labeled a calendar-making procedure and an evenly balanced comparison positive. It labeled a judgment about the difficulty of a singing technique neutral. Its Macro F1 increased from 0.324 on v1 to 0.393 on v2, while positive share error rose from +37.0 to +59.7 percentage points. In v3, neutral recall reached 94.1% and the positive share error was −1.0 point. All three reference negatives became neutral. [v3 training and results](../helpsteer3-verdict/README.md#held-out-results)
+
+## Pilot selection
+
+On December 9, 2026, the selection examined shards 0, 1, 2, 3, 4, 7, 10, and 13 of the 14 files in revision `f12f35c1a0a6084770f68fa40a6167d36b1984e1`. Each selected pair has user and assistant roles in that order and matching source language tags for both turns. The selection excluded conversations and turns flagged as toxic or redacted. The extracted files contain the text and identifiers needed for the review. They omit IP hashes, location, and HTTP headers.
+
+Candidate questions contained 5 to 600 characters and answers contained 4 to 3,600. Pattern filters excluded some contact information. English, Korean, and Arabic used topic keywords such as education, travel, culture, and technology. Thai used a wider pool due to the small number of candidates. Candidates were examined in SHA-256 order using the prefix `sentilens-wildchat-pilot-v1/` and the conversation hash. Selection sought a mix of ordinary questions, recommendations, comparisons, and factual replies while avoiding duplicates and close variants. All 80 group IDs and all 80 question texts are distinct. Spelling, spaces, and line breaks match the source.
+
+Per language, the pilot includes eight pairs at or below 384 combined code points and twelve above. The first independent review packet takes two short pairs and three long pairs per language in hash order with the prefix `blind1/`. The pilot's 60% over-limit share follows directly from these quotas.
+
+| Language | Pairs with replies | Median query length (range) | Queries over 384 | Pairs over 384 |
+| --- | ---: | ---: | ---: | ---: |
+| English | 20 | 90.5 (41 to 561) | 2 | 12 |
+| Korean | 20 | 35 (5 to 102) | 0 | 12 |
+| Arabic | 20 | 40 (14 to 117) | 0 | 12 |
+| Thai | 20 | 23.5 (5 to 132) | 0 | 12 |
+
+### Lengths in the source pool
+
+Before topic and length selection, the eight shards contained 478,851 conversations. For each eligible nonblank first question, the count below pairs it with the next assistant reply if both language tags match. Within a language, the first pair in shard and row order represents questions that match after NFKC normalization, case folding, and whitespace normalization. Lengths use the original strings.
+
+| First-turn language | First questions including duplicates | Distinct questions with same-language replies | Pairs over 384 code points |
+| --- | ---: | ---: | ---: |
+| English | 250,600 | 197,355 | 181,743 (92.1%) |
+| Korean | 1,054 | 841 | 590 (70.2%) |
+| Arabic | 6,564 | 5,479 | 4,303 (78.5%) |
+| Thai | 69 | 47 | 32 (68.1%) |
+
+All counted first questions in these four languages had an assistant turn immediately afterward. The sample does not estimate missing-answer or mixed-language traffic in another service. The Thai length estimate is based on 47 distinct questions.
+
+## Long-input observations
+
+The default seed-17 checkpoint trained on 104 authored examples processed eight pilot pairs per language within its 384-character limit. All 32 returned empty opinion lists. The other twelve pairs per language exceeded the limit. Reference opinion records would be needed to determine how many opinions the model missed.
+
+With long-input mode enabled, the same checkpoint processed all 80 pilot pairs and 40 development pairs. Across these 120 pairs, 36 fit the default limit, 95 fit within 1,536 code points, and the longest had 3,848. For the 84 over-limit pairs, a comparison temporarily raised the dense scorer's length limit. The tiled scorer produced the same query sentiments, opinion ordering, spans, and polarity. The 36 shorter inputs also matched the original outputs. [Development sample](../wildchat-expansion/README.md)
+
+| Language | Conversations | Processed by default | Processed with long input | Answers with predicted opinions | Predicted opinion records |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| English | 30 | 9 | 30 | 19 | 3,888 |
+| Korean | 30 | 9 | 30 | 7 | 492 |
+| Arabic | 30 | 8 | 30 | 13 | 1,398 |
+| Thai | 30 | 10 | 30 | 0 | 0 |
+
+One English answer produced 1,264 records. Determining how many were spurious, or which Thai opinions were missed, requires annotated source spans. An overlap check against IssueBench's 500 human-labeled English AI replies found no exact question or answer matches. IssueBench labels the stance taken in a requested piece of writing. Its annotations provide no target, aspect, or evidence offsets for this extraction task. [Pinned IssueBench annotations](https://github.com/paul-rottger/issuebench/blob/64d01a71c711f324d5acde7553cc250fc4a0be39/3_experiments/1_stance_classifier_evaluation/stance_annotations.csv)
+
+## Compare two independent annotation packets
+
+Each reviewer works on their own copy. Enter `query_sentiment` for a decided label. Use `query_review: "tie"` and an empty label for a reviewed tie. Leaving both fields unset means review status is unknown. Record `answer_evaluations: []` only after checking the entire answer and finding no opinions. Annotate long answers against the full original text. [Annotation rules and offset conventions](../../README.md#annotate-your-own-data)
+
+```bash
+python data/wildchat-pilot/compare_reviews.py \
+  data/wildchat-pilot/local/reviewer-a.jsonl data/wildchat-pilot/local/reviewer-b.jsonl
+```
+
+The comparison verifies text, language, and group against the source pilot and rejects a repeated group in either packet. It reports overall and per-language results.
+
+- `query.coverage_a` and `coverage_b` count labels, ties, and unknowns per reviewer. Sentiment agreement uses only questions with labels from both reviewers. Two ties count toward `both_reviewed` and `both_tied`. A tie paired with a label adds a `query_review` item to `adjudication_groups`.
+- `answer.exact_record_f1` compares opinion records on jointly reviewed answers. Two empty lists count as a jointly reviewed answer without contributing any records to F1. A zero denominator yields `null`.
+- `metadata` reports coverage and agreement for `query_holder`, `answer_kind`, and `query_only_target`. A submitted `false` counts as a value. Conflicting submitted values appear in `adjudication_groups` with the group and field names.
+- `confirmation_groups` lists a field and the missing reviewer when only one reviewer submitted the annotation. Such fields do not count as disagreements. Fields omitted by both reviewers are absent from this list.
+
+## Attribution and terms
+
+WildChat is the work of Wenting Zhao, Xiang Ren, Jack Hessel, Claire Cardie, Yejin Choi, and Yuntian Deng. The database uses the ODC Attribution License 1.0. Individual conversations may carry separate rights. The repository provides identifiers and restoration instructions for working with the source text locally. [Pinned WildChat dataset](https://huggingface.co/datasets/allenai/WildChat-1M/tree/f12f35c1a0a6084770f68fa40a6167d36b1984e1) · [WildChat paper](https://arxiv.org/abs/2405.01470) · [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/)

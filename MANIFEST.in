@@ -1,10 +1,13 @@
 include examples/train.jsonl examples/eval.jsonl examples/test.jsonl
+include examples/verdict-train.jsonl examples/verdict-dev.jsonl examples/verdict-test.jsonl
 include openspec/specs/sentiment-analysis/spec.md
 include examples/compare_queries.py examples/check_splits.py
 include data/emowoz-query/README.md data/emowoz-query/prepare.py data/emowoz-query/results.json
 include data/tydi-query-only/README.md data/tydi-query-only/restore.py data/tydi-query-only/manifest.json
 include data/wildchat-pilot/README.md data/wildchat-pilot/restore.py data/wildchat-pilot/compare_reviews.py data/wildchat-pilot/manifest.json
+include data/wildchat-pilot/prepare_verdict_reviews.py data/wildchat-pilot/verdict-reviews-ko.json
 include data/wildchat-expansion/README.md data/wildchat-expansion/manifest.json
 include data/wildchat-reserve/README.md data/wildchat-reserve/manifest.json
+include data/helpsteer3-verdict/README.md data/helpsteer3-verdict/prepare.py data/helpsteer3-verdict/manifest.json
 include lean/lakefile.toml lean/lake-manifest.json lean/lean-toolchain
 recursive-include lean/Model *.lean *.mutations *.statements
