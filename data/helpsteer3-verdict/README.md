@@ -4,12 +4,12 @@ This sample contains 78 replies to 39 Korean questions from NVIDIA's HelpSteer3-
 
 ## What the labels mean
 
-Codex assigned a SentiLens verdict to each answer in a single review pass. The upstream preference scores measure which reply a reviewer preferred. The SentiLens labels describe the answer writer's judgment about the target in the question. The training sample emphasizes explanations, translations, procedures, and comparisons without an overall preference. For content-generation requests, the reviewer labeled an opinion when the writer made an independent judgment. A reply that lacked the source text needed to identify the target could receive `needs_review`.
+Codex assigned a SentiLens verdict to each answer in a single review pass. The upstream preference scores measure which reply a reviewer preferred. The SentiLens labels describe the answer writer's judgment about the target in the question. The subset historically named `train` emphasizes explanations, translations, procedures, and comparisons without an overall preference. For content-generation requests, the reviewer labeled an opinion when the writer made an independent judgment. A reply that lacked the source text needed to identify the target could receive `needs_review`.
 
 | SentiLens split | Question groups | Replies | Neutral | Positive | Negative | Needs review |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Train | 22 | 44 | 40 | 4 | 0 | 0 |
-| Development (threshold selection) | 9 | 18 | 9 | 8 | 0 | 1 |
+| Development | 9 | 18 | 9 | 8 | 0 | 1 |
 | Test | 8 | 16 | 11 | 3 | 0 | 2 |
 
 The manifest records source rows, SHA-256 checksums, split assignments, and the two reviewed labels per question. Each prompt belongs to one split. [Selection and labels](manifest.json)
@@ -28,44 +28,17 @@ python data/helpsteer3-verdict/prepare.py \
   artifacts/helpsteer3-verdict-source artifacts/helpsteer3-verdict-reviewed
 ```
 
-## Train and evaluate the mixed checkpoint
+## Evaluate the rules
 
-Combine 148 authored training examples with the 44 real training replies. The 8 authored development examples supply all three sentiment labels for calibration alongside the 18 real development replies. Audit the splits before training.
+Run from the repository root after restoration. The historical split names in the manifest preserve the source row selection. SentiLens accepts the test file directly.
 
 ```bash
-cat examples/verdict-train.jsonl artifacts/helpsteer3-verdict-reviewed/train.jsonl > artifacts/verdict-mixed-train.jsonl
-cat examples/verdict-dev.jsonl artifacts/helpsteer3-verdict-reviewed/dev.jsonl > artifacts/verdict-mixed-dev.jsonl
-python examples/check_splits.py train=artifacts/verdict-mixed-train.jsonl \
-  dev=artifacts/verdict-mixed-dev.jsonl test=artifacts/helpsteer3-verdict-reviewed/test.jsonl \
-  synthetic_test=examples/verdict-test.jsonl
-senti-lens train artifacts/verdict-mixed-train.jsonl artifacts/answer-verdict-mixed.pt \
-  --verdict-validation artifacts/verdict-mixed-dev.jsonl \
-  --epochs 24 --max-chars 1536 --hangul-jamo --seed 17
-senti-lens evaluate artifacts/answer-verdict-mixed.pt artifacts/helpsteer3-verdict-reviewed/test.jsonl \
-  --long-input > artifacts/verdict-helpsteer3-report.json
-senti-lens evaluate artifacts/answer-verdict-mixed.pt examples/verdict-test.jsonl \
-  --long-input > artifacts/verdict-mixed-synthetic-report.json
+senti-lens evaluate artifacts/helpsteer3-verdict-reviewed/test.jsonl --long-input
 ```
 
-The selected confidence threshold was 0.65 on the separate 26-row development set. To score the same checkpoint on recorded GPT replies, restore the WildChat review file and follow the evaluation command there. [WildChat verdict evaluation](../wildchat-pilot/README.md#korean-whole-answer-verdicts)
+There are 16 replies to eight questions in this split. Two replies have a `needs_review` status and 14 have sentiment labels. There are no reference negatives, so three-class Macro F1 is undefined. Compare `classified` and `gold_classified` when interpreting query-group errors. The verdict annotations come from one Codex review pass. [Metric definitions](../../README.md#read-an-evaluation-report)
 
-## Held-out results
-
-The v2 baseline used only synthetic training data. The v3 mixed checkpoint uses the training command above. Both the training data and model family changed between runs.
-
-| Sample | Metric | v2 baseline | v3 mixed |
-| --- | --- | ---: | ---: |
-| WildChat, 25 replies | Three-class Macro F1 | 0.393 | 0.496 |
-| WildChat | Neutral recall | 23.5% | 94.1% |
-| WildChat | Positive share error (percentage points) | +59.7 | −1.0 |
-| WildChat | Negative recall | 33.3% | 0.0% |
-| WildChat | Model-classified replies (23 classified by reviewer) | 22 | 25 |
-| HelpSteer3, 16 replies | Neutral recall | 0.0% | 100.0% |
-| HelpSteer3 | Mean absolute per-group label share error (percentage points) | 52.4 | 14.3 |
-
-For each question group, compute label shares using each side's own classified-answer count. Average the absolute errors for the three labels, then average the group scores with equal weight. Seven of the eight HelpSteer3 test groups had at least one classified answer on both sides.
-
-The v3 model labeled all 16 HelpSteer3 replies neutral. It missed three positive replies and two reviewed as needing clarification. There were no reference negatives, so three-class Macro F1 is `null`. On WildChat it labeled all three reference negatives neutral. Both external samples have one-pass Codex labels and small class counts. [Metric definitions](../../README.md#read-an-evaluation-report)
+The earlier checkpoint-based experiment and its training commands remain available at the original revision. [Historical experiment](https://github.com/sunlee334/senti-lens/blob/47e7d5e2021e0c35a8772c7c18d42b962adab4c1/data/helpsteer3-verdict/README.md)
 
 ## Attribution and terms
 

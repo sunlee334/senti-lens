@@ -61,22 +61,10 @@ def _coverage(labeled, skipped_by_reason):
             "skipped_by_reason": dict(skipped_by_reason)}
 
 
-def compare(train_rows, scoring_rows, analyzer, reference=None, *, long_input=False):
-    """Score all methods on the same complete questions, counting the first limit hit."""
-    train_rows, scoring_rows = prepare_examples(train_rows), prepare_examples(scoring_rows)
-    training_groups = analyzer.training_groups.union(r.group_id for r in train_rows)
-    if any(r.group_id in training_groups for r in scoring_rows):
-        raise ValueError("Evaluation groups overlap with training.")
-    training = defaultdict(Counter)
-    overall = Counter()
-    for row in train_rows:
-        if row.query_sentiment is not None:
-            training[row.query_language][row.query_sentiment] += 1
-            overall[row.query_sentiment] += 1
-    if not overall:
-        raise ValueError("Majority baseline needs labeled training questions.")
-
-    methods = {"majority": defaultdict(Counter), "senti_lens": defaultdict(Counter)}
+def compare(scoring_rows, analyzer, reference=None, *, long_input=False):
+    """Compare SentiLens with an optional external baseline on the same full questions."""
+    scoring_rows = prepare_examples(scoring_rows)
+    methods = {"senti_lens": defaultdict(Counter)}
     if reference is not None:
         methods["cardiff_int8"] = defaultdict(Counter)
     labeled = Counter()
@@ -98,9 +86,6 @@ def compare(train_rows, scoring_rows, analyzer, reference=None, *, long_input=Fa
                 skipped_by_language[lang]["cardiff_token_limit"] += 1
                 continue
             methods["cardiff_int8"][lang][gold, reference_label] += 1
-        counts = training[lang] or overall
-        majority = max(LABELS, key=lambda label: counts[label])
-        methods["majority"][lang][gold, majority] += 1
         methods["senti_lens"][lang][gold, analyzer.predict_records(row.query, **options)[0]] += 1
     report = {name: {lang: _classification(by_language[lang]) for lang in LANGUAGES
                      if lang in by_language} for name, by_language in methods.items()}
@@ -113,16 +98,13 @@ def compare(train_rows, scoring_rows, analyzer, reference=None, *, long_input=Fa
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("train")
     parser.add_argument("evaluation")
-    parser.add_argument("checkpoint")
     parser.add_argument("--cardiff-dir", type=Path, help="Local Cardiff XLM-T ONNX INT8 export")
     parser.add_argument("--long-input", action="store_true",
                         help="Use SentiLens long-input inference for complete questions.")
     args = parser.parse_args()
     reference = cardiff_predictor(args.cardiff_dir) if args.cardiff_dir else None
-    report = compare(load_jsonl(args.train), load_jsonl(args.evaluation),
-                     Analyzer.load(args.checkpoint), reference, long_input=args.long_input)
+    report = compare(load_jsonl(args.evaluation), Analyzer(), reference, long_input=args.long_input)
     print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
 
 

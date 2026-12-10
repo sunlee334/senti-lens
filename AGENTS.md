@@ -1,7 +1,8 @@
 # SentiLens 개발
 
-- 학습·추론·체크포인트는 `src/senti_lens/analyzer.py`에 있습니다. 모델은 `model.py`와 `verdict.py`, JSONL 검증은 `data.py`, 지표는 `evaluation.py`, 명령 진입점은 `cli.py`에 있습니다.
-- 개발 환경은 `python -m pip install -e '.[test]'`로 설치합니다. `python -m pytest -q`로 테스트를 실행합니다.
-- `examples/`에 UTF-8 JSONL 학습·평가 예제가 있습니다. `senti-lens train examples/verdict-train.jsonl artifacts/answer-verdict.pt --epochs 24 --max-chars 192 --hangul-jamo --seed 17`로 전체 판정을 학습하고 `senti-lens evaluate artifacts/answer-verdict.pt examples/verdict-test.jsonl --long-input`으로 평가합니다.
-- 공개 데이터의 고정 버전 복원과 이용 조건은 `data/` 아래 각 README에 있습니다. 복원한 원문과 체크포인트는 로컬에서 관리합니다.
-- 실제 한국어 답변 쌍을 포함한 학습·개발·평가 명령은 `data/helpsteer3-verdict/README.md`에 있습니다.
+- 분석은 현재 질문과 답변에 대한 결정적 언어 규칙으로 수행합니다. 예제와 외부 JSONL은 평가 자료입니다. 추론 경로에서 파일, 모델 가중치, 네트워크 또는 이전 호출 기록을 참조하지 않습니다.
+- 공개 API와 길이·상태 처리는 `src/senti_lens/analyzer.py`, 의미 판정 규칙은 `rules.py`, JSONL 검증은 `data.py`, 평가 지표는 `evaluation.py`에 있습니다.
+- 개발 환경은 `python -m pip install -e '.[test]'`로 설치합니다. 전체 검증은 `python -m pytest -q`로 수행합니다.
+- 저장소 루트에서 `senti-lens analyze 'A는 어떤가요?' --answer 'A를 추천합니다.' --answer-verdict`로 분석하고, `senti-lens evaluate examples/verdict-test.jsonl --long-input`으로 평가합니다.
+- 근거는 원문 기준 유니코드 코드 포인트의 반열린 구간입니다. 대상·용도를 바꾼 대조 사례, 인용·부정·조건·장문과 데이터 없는 설치를 함께 점검합니다.
+- README는 영문으로 작성합니다. 공개 자료의 복원·출처·이용 조건은 `data/` 아래 각 README에 있습니다.

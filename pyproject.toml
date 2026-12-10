@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "senti-lens"
-version = "0.1.0"
-description = "Train multilingual query sentiment, answer opinion extraction, and whole-answer classification with PyTorch."
+version = "0.2.0"
+description = "Analyze query sentiment, grounded opinions, and query-conditioned answer verdicts with deterministic linguistic rules."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["torch>=2.6"]
+dependencies = []
 
 [project.urls]
 Repository = "https://github.com/sunlee334/senti-lens"

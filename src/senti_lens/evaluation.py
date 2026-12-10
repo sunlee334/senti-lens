@@ -7,14 +7,14 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .data import LABELS, Evaluation, Example, Span, check_split_overlap, prepare_examples
-from .model import SPAN_ROLES, RoleProposals, is_allocation_failure
+from .analyzer import ALGORITHM_VERSION
+from .data import LABELS, Evaluation, Example, prepare_examples
 
 if TYPE_CHECKING:
     from .analyzer import Analyzer
 
 
-def _ratio(numerator: int, denominator: int) -> float | None:
+def _ratio(numerator: float, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
 
 
@@ -40,16 +40,6 @@ def _classification(pairs: Counter) -> dict:
     if all(row["gold"] for row in labels.values()):
         macro_f1 = sum(row["f1"] for row in labels.values()) / len(LABELS)
     return {"examples": sum(pairs.values()), "macro_f1": macro_f1, "labels": labels}
-
-
-def select_verdict_threshold(scores: list[tuple[str | None, str, float]]) -> float:
-    """Select the lowest threshold with the best validation Macro F1."""
-    def score(threshold: float) -> float:
-        pairs = Counter((gold, label if label in LABELS and confidence >= threshold else None)
-                        for gold, label, confidence in scores)
-        return _classification(pairs)["macro_f1"]
-
-    return max((step / 20 for step in range(10, 20)), key=score)
 
 
 @dataclass
@@ -101,36 +91,11 @@ class _AnswerScores:
         }
 
 
-@dataclass
-class _ProposalRecall:
-    gold: int = 0
-    top_k_matched: int = 0
-    accepted_matched: int = 0
-
-    def add(self, expected: set[Span], proposals: RoleProposals) -> None:
-        self.gold += len(expected)
-        self.top_k_matched += len(expected.intersection(proposals.top_k))
-        self.accepted_matched += len(expected.intersection(proposals.accepted))
-
-    def report(self) -> dict:
-        return {
-            "gold": self.gold,
-            "top_k_matched": self.top_k_matched,
-            "accepted_matched": self.accepted_matched,
-            "top_k_recall": _ratio(self.top_k_matched, self.gold),
-            "accepted_recall": _ratio(self.accepted_matched, self.gold),
-        }
-
-
 class _LanguageScores:
     def __init__(self) -> None:
         self.queries = Counter()
         self.holders = defaultdict(Counter)
-        self.answers = {
-            mode: _AnswerScores()
-            for mode in ("inference", "gold_evidence", "gold_evidence_forced", "gold_links")
-        }
-        self.proposals = {role: _ProposalRecall() for role in SPAN_ROLES}
+        self.answers = _AnswerScores()
 
     def add_query(self, expected: str, predicted: str, holder: str | None) -> None:
         if predicted not in LABELS:
@@ -139,18 +104,14 @@ class _LanguageScores:
         if holder is not None:
             self.holders[holder][expected, predicted] += 1
 
-    def report(self, answer_trained: bool) -> dict:
+    def report(self) -> dict:
         query = _classification(self.queries)
         query["by_holder"] = {
             holder: _classification(self.holders[holder]) for holder in ("self", "other", "both")
         }
         return {
             "query": query,
-            "answer": {k: v.report() for k, v in self.answers.items()} if answer_trained else None,
-            "proposal_recall": (
-                {role: scores.report() for role, scores in self.proposals.items()}
-                if answer_trained else None
-            ),
+            "answer": {"inference": self.answers.report()},
         }
 
 
@@ -234,139 +195,55 @@ class _VerdictScores:
         }
 
 
-def _evaluate_verdicts(analyzer: Analyzer, rows: list[Example], long_input: bool) -> dict:
+def evaluate(analyzer: Analyzer, examples: Iterable[Example], *, long_input: bool = False) -> dict:
+    """Score each reviewed observation independently. Annotations are used only for scoring."""
+    rows = prepare_examples(examples)
     total = _VerdictScores()
     groups = defaultdict(_VerdictScores)
-    languages = defaultdict(_VerdictScores)
-    for row in rows:
-        prediction = None
-        if row.answer_verdict is not None:
-            prediction = analyzer.predict_answer_verdict(row.query, row.answer, long_input=long_input)
-        for scores in (total, groups[row.group_id], languages[row.answer_language or row.query_language]):
-            scores.add(row, prediction)
-    return {
-        "supported": analyzer.verdict_model_version is not None,
-        "model_version": analyzer.verdict_model_version,
-        "confidence_threshold": analyzer.verdict_threshold,
-        **total.report(),
-        "languages": {language: scores.report() for language, scores in sorted(languages.items())},
-        "groups": {group: scores.report() for group, scores in sorted(groups.items())},
-    }
-
-
-def _position(span: Span | None) -> tuple:
-    return (span.source, span.start, span.end) if span else ("", -1, -1)
-
-
-def _try_evaluation(call, isolate_memory_failure: bool, *args, **options):
-    try:
-        return call(*args, **options)
-    except (MemoryError, RuntimeError) as error:
-        if not isolate_memory_failure or not is_allocation_failure(error):
-            raise
-        return None
-
-
-def _answer_outputs(analyzer: Analyzer, query: str, answer: str, gold: tuple[Evaluation, ...],
-                    normal: list[Evaluation], **options) -> tuple[dict, dict]:
-    evidence = tuple(sorted({record.evidence for record in gold}, key=_position))
-    links = tuple(sorted(
-        {(r.target, r.aspect, r.evidence) for r in gold},
-        key=lambda link: tuple(_position(span) for span in link),
-    ))
-    proposals = analyzer.proposal_spans(query, answer, **options) if gold else {}
-    outputs = {"inference": normal}
-    for mode, hints in (
-        ("gold_evidence", {"gold_evidence": evidence}),
-        ("gold_evidence_forced", {"gold_evidence_forced": evidence}),
-        ("gold_links", {"gold_evidence": evidence, "gold_links": links}),
-    ):
-        _, predictions = analyzer.predict_records(query, answer, **hints, **options)
-        if predictions is None:
-            raise ValueError(f"Missing extraction result for diagnostic {mode}")
-        outputs[mode] = predictions
-    return proposals, outputs
-
-
-def evaluate(analyzer: Analyzer, examples: Iterable[Example], *, long_input: bool = False) -> dict:
-    """Score held-out reviewed labels per language and explicitly annotated row slices.
-
-    'gold_evidence' fixes anchor positions with the normal link threshold. The
-    'gold_evidence_forced' diagnostic requires at least one link per supplied anchor.
-    'gold_links' fixes complete links. All conditions predict polarity independently.
-    Proposal recall counts unique, non-null gold spans within each role and example.
-    Query-only checkpoints report None for answer metrics. Undefined rates are None.
-    """
-    options = {"long_input": True} if long_input else {}
-    rows = prepare_examples(examples)
-    check_split_overlap(rows, analyzer.training_groups, getattr(analyzer, "training_query_fingerprints", ()),
-                        split="Evaluation", reference="training")
-    check_split_overlap(rows, getattr(analyzer, "verdict_validation_groups", ()),
-                        getattr(analyzer, "verdict_validation_query_fingerprints", ()),
-                        split="Evaluation", reference="verdict calibration")
-
-    verdict_reviews = any(row.answer_verdict is not None for row in rows)
-    length_limit = analyzer.max_chars if verdict_reviews and not long_input else None
-    length_failures = {"query": Counter(), "answer": Counter()}
-    memory_failures = {"query": Counter(), "answer": Counter()}
+    by_answer_language = defaultdict(_VerdictScores)
     languages = defaultdict(_LanguageScores)
+    failures = defaultdict(lambda: defaultdict(Counter))
     for language in ("en", "ko", "ar", "th"):
         languages[language]
     for row in rows:
-        query_scores = languages[row.query_language]
-        if row.answer_language:
+        languages[row.query_language]
+        if row.answer_language is not None:
             languages[row.answer_language]
-        score_answer = analyzer.answer_trained and row.evaluations is not None
-        score_query = getattr(analyzer, "query_trained", True) and row.query_sentiment is not None
-        if length_limit is not None:
-            if score_query and len(row.query) > length_limit:
-                length_failures["query"][row.query_language] += 1
-                score_query = False
-            if score_answer and len(row.query) + len(row.answer) > length_limit:
-                length_failures["answer"][row.answer_language] += 1
-                score_answer = False
-        if not score_query and not score_answer:
-            continue
-        query, answer = row.query, row.answer if score_answer else None
-        prediction = _try_evaluation(analyzer.predict_records, verdict_reviews, query, answer, **options)
-        if prediction is None and score_answer:
-            memory_failures["answer"][row.answer_language] += 1
-            score_answer = False
-            if score_query:
-                prediction = _try_evaluation(analyzer.predict_records, True, query, None, **options)
-        if prediction is None:
-            if score_query:
-                memory_failures["query"][row.query_language] += 1
-            continue
-        query_prediction, normal = prediction
-        if score_query:
-            query_scores.add_query(row.query_sentiment, query_prediction, row.query_holder)
-        if not score_answer:
-            continue
-        if normal is None:
-            raise ValueError("Missing extraction result for reviewed answer")
-        gold = row.evaluations
-        result = _try_evaluation(_answer_outputs, verdict_reviews, analyzer, query, answer, gold, normal, **options)
-        if result is None:
-            memory_failures["answer"][row.answer_language] += 1
-            continue
-        proposals, outputs = result
-        language = languages[row.answer_language]
-        for role, proposed in proposals.items():
-            expected = {getattr(record, role) for record in gold} - {None}
-            language.proposals[role].add(expected, proposed)
-        for mode, predictions in outputs.items():
-            language.answers[mode].add(
-                gold, predictions, row.query_only_target is True, row.answer_kind == "factual_only"
-            )
+        verdict = None
+        if row.query_sentiment is not None or row.evaluations is not None or row.answer_verdict is not None:
+            answer = row.answer if row.evaluations is not None or row.answer_verdict is not None else None
+            result = analyzer._analyze(row.query, answer, long_input=long_input)
+            if row.query_sentiment is not None:
+                if result.query_sentiment is None:
+                    failures[result.failures["query_sentiment"]]["query"][row.query_language] += 1
+                else:
+                    languages[row.query_language].add_query(row.query_sentiment, result.query_sentiment, row.query_holder)
+            if row.evaluations is not None:
+                if result.records is None:
+                    failures[result.failures["answer_evaluations"]]["answer"][row.answer_language] += 1
+                else:
+                    languages[row.answer_language].answers.add(
+                        row.evaluations, result.records, row.query_only_target is True, row.answer_kind == "factual_only",
+                    )
+            if row.answer_verdict is not None:
+                verdict = result.verdict
+        for scores in (total, groups[row.group_id], by_answer_language[row.answer_language or row.query_language]):
+            scores.add(row, verdict)
 
+    group_reports = {group: scores.report() for group, scores in sorted(groups.items())}
+    differences = [abs(ratio["difference_pp"]) for group in group_reports.values()
+                   for ratio in group["label_proportions"].values() if ratio["difference_pp"] is not None]
     report = {
-        "languages": {lang: scores.report(analyzer.answer_trained) for lang, scores in languages.items()}
+        "languages": {lang: scores.report() for lang, scores in languages.items()},
+        "answer_verdict": {
+            "supported": True, "model_version": ALGORITHM_VERSION, **total.report(),
+            "group_mae_pp": _ratio(sum(differences), len(differences)),
+            "groups_with_ratios": len(differences) // len(LABELS),
+            "groups": group_reports,
+            "languages": {lang: scores.report() for lang, scores in sorted(by_answer_language.items())},
+        },
     }
-    if any(length_failures.values()):
-        report["length_failures"] = {task: dict(counts) for task, counts in length_failures.items()}
-    if any(memory_failures.values()):
-        report["memory_failures"] = {task: dict(counts) for task, counts in memory_failures.items()}
-    if getattr(analyzer, "verdict_model_version", None) is not None or verdict_reviews:
-        report["answer_verdict"] = _evaluate_verdicts(analyzer, rows, long_input)
+    for reason, counts in failures.items():
+        key = {"input_too_long": "length_failures", "out_of_memory": "memory_failures"}[reason]
+        report[key] = {task: dict(by_language) for task, by_language in counts.items()}
     return report

@@ -21,7 +21,7 @@ uv run data/tydi-query-only/restore.py
 
 The script downloads the pinned Parquet file, verifies its checksum, and writes `data/tydi-query-only/local/questions.jsonl`. To read an existing Parquet file, pass `--source PATH`. To change the output file, pass `--output PATH`. The manifest records the revision, row positions, and checksums. [Restoration manifest](manifest.json)
 
-The original audit found zero matching normalized questions across the three authored splits and the WildChat pilot after NFKC normalization, case folding, and whitespace normalization. The default checkpoint trained on 104 examples with seed 17 returned a query label and `answer_evaluations=None` for all 40 calls to `Analyzer.analyze(query)`. Sentiment accuracy and the frequency of missing replies in live traffic require separate data.
+The original audit found zero matching normalized questions across the three authored splits and the WildChat pilot after NFKC normalization, case folding, and whitespace normalization. The historical 0.1 checkpoint trained on 104 examples with seed 17 returned a query label and `answer_evaluations=None` for all 40 calls to `Analyzer.analyze(query)`. Sentiment accuracy and the frequency of missing replies in live traffic require separate data.
 
 ## Attribution and terms
 

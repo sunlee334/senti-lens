@@ -1,101 +1,93 @@
 import json
-import os
+from pathlib import Path
 import subprocess
 import sys
 
 import pytest
-import torch
 
-from senti_lens import Analyzer, load_jsonl, train
-from senti_lens.data import Evaluation, Example, Span
-
-
-@pytest.fixture
-def tiny_model():
-    threads = torch.get_num_threads()
-    torch.set_num_threads(1)
-    try:
-        examples = [
-            Example("A?", "Good.", "neutral", (
-                Evaluation(Span("query", 0, 1), None, Span("answer", 0, 4), "positive"),
-            ), "en", "en", "train-a"),
-            Example("A?", "10g.", None, (), "en", "en", "train-b"),
-        ]
-        yield train(examples, hidden_size=16, learning_rate=.008, epochs=32, seed=5)
-    finally:
-        torch.set_num_threads(threads)
+from senti_lens import ALGORITHM_VERSION, Analyzer
+from senti_lens.cli import main
 
 
-def test_checkpoint_reproduces_full_records_in_a_new_process(tiny_model, tmp_path):
-    model = tiny_model
-    query = "A?"
-    answer = "Good."
-    expected = model.analyze(query, answer, include_spans=True)
-    assert expected["answer_evaluations"] == [{
-        "target": "A", "aspect": None, "evidence": "Good", "sentiment": "positive",
-        "spans": {"target": {"source": "query", "start": 0, "end": 1}, "aspect": None,
-                  "evidence": {"source": "answer", "start": 0, "end": 4}},
-    }]
-    assert model.analyze(query, "10g.")["answer_evaluations"] == []
-    assert model.analyze(query, " \t") == model.analyze(query) == {
-        "query_sentiment": expected["query_sentiment"], "answer_evaluations": None,
-    }
-    with pytest.raises(ValueError, match="query"):
-        model.analyze("  ")
-    path = tmp_path / "trained.pt"
-    model.save(path)
-    restored = Analyzer.load(path)
-    assert restored.training_groups == {"train-a", "train-b"}
-    fresh = subprocess.run(
-        [sys.executable, "-m", "senti_lens.cli", "analyze", str(path), query,
-         "--answer", answer, "--spans"], cwd=tmp_path, check=True,
-        env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
-        capture_output=True, text=True,
-    )
-    assert json.loads(fresh.stdout) == expected
+@pytest.mark.parametrize("blank", [None, "", "  \t\n"])
+def test_missing_answer_preserves_legacy_two_field_shape(blank):
+    analyzer = Analyzer()
+    assert analyzer.analyze("A는 어때요?", blank) == {"query_sentiment": "neutral", "answer_evaluations": None}
+    verdict = analyzer.predict_answer_verdict("A는 어때요?", blank)
+    assert (verdict["status"], verdict["reason"], verdict["label"]) == ("unavailable", "missing_answer", None)
+    assert verdict["evidence_spans"] == [] and verdict["model_version"] == ALGORITHM_VERSION
 
 
-def test_interrupted_save_preserves_previous_checkpoint(tiny_model, tmp_path, monkeypatch):
-    path = tmp_path / "model.pt"
-    tiny_model.save(path)
-    before = path.read_bytes()
-
-    def fail_after_partial_write(payload, destination):
-        destination.write_bytes(b"partial")
-        raise OSError("write failed")
-
-    monkeypatch.setattr(torch, "save", fail_after_partial_write)
-    with pytest.raises(OSError, match="write failed"):
-        tiny_model.save(path)
-    assert path.read_bytes() == before
-    assert list(tmp_path.iterdir()) == [path]
-
-
-def test_unreviewed_answer_can_train_query_only_and_has_no_effect_on_vocabulary(tmp_path):
-    row = {"group_id": "a", "query_language": "en", "answer_language": "en",
-           "query": "A?", "query_sentiment": "neutral", "answer": "x" * 100}
-    data = tmp_path / "train.jsonl"
-    data.write_text(json.dumps(row) + "\n", encoding="utf8")
-    model = train(load_jsonl(data), epochs=1, max_chars=2, hidden_size=8)
-    assert "x" not in model.vocabulary
-    assert model.analyze("A?")["answer_evaluations"] is None
-    with pytest.raises(ValueError, match="reviewed answers"):
-        model.analyze("A", "B")
-    with pytest.raises(ValueError, match="limit"):
-        model.analyze("ABC")
+def test_no_runtime_data_or_external_dependencies(tmp_path):
+    # A fresh interpreter with only the package source and the standard library.
+    script = r"""
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from senti_lens import Analyzer
+def audit(event, args):
+    if event == "open" or event.startswith("socket."):
+        raise AssertionError((event, args[0]))
+sys.addaudithook(audit)
+first = Analyzer().analyze("A는 어떤가요?", "A를 추천합니다.", include_answer_verdict=True)
+second = Analyzer().analyze("A는 어떤가요?", "A를 추천합니다.", include_answer_verdict=True)
+assert first == second and first["answer_verdict"]["label"] == "positive"
+assert "torch" not in sys.modules
+"""
+    src = Path(__file__).resolve().parents[1] / "src"
+    subprocess.run([sys.executable, "-IS", "-c", script, str(src)], cwd=tmp_path, check=True)
 
 
-def test_split_annotations_train_like_one_joint_observation():
-    from dataclasses import replace
+def test_query_sentiment_is_independent_and_instances_keep_no_history():
+    analyzer = Analyzer()
+    before = analyzer.analyze("그건 어때?", "추천하기 어려워요.", include_answer_verdict=True)
+    analyzer.analyze("기뻐요! A가 어떤가요?", "A는 제가 추천합니다.")
+    assert analyzer.analyze("그건 어때?", "추천하기 어려워요.", include_answer_verdict=True) == before
+    assert before["answer_evaluations"][0]["target"] is None
+    assert before["query_sentiment"] == analyzer.analyze("그건 어때?")["query_sentiment"]
 
-    query_part = Example("A?", "ok", "neutral", None, "en", "en", "one")
-    tie = Example("B?", "fine", None, (), "en", "en", "two", query_review="tie")
-    record = Evaluation(Span("query", 0, 1), None, Span("answer", 0, 2), "positive")
-    answer_part = replace(query_part, query_sentiment=None, evaluations=(record,))
-    params = dict(epochs=1, hidden_size=8, seed=8)
-    actual = train(iter((query_part, answer_part, tie)), **params)
-    expected = train([replace(query_part, evaluations=(record,)), tie], **params)
-    assert actual.answer_trained and actual.training_groups == {"one", "two"}
-    assert "f" in actual.vocabulary  # Answer on the tied query still trains.
-    for name, weights in actual.network.state_dict().items():
-        assert torch.equal(weights, expected.network.state_dict()[name])
+
+def test_old_checkpoint_rejected_without_opening_path(tmp_path, capsys):
+    path = tmp_path / "never-opened.pt"
+    with pytest.raises(ValueError, match=r"Analyzer\(\)"):
+        Analyzer.load(path)
+    for args in (["train", "data", str(path)], ["analyze", str(path), "Old query"]):
+        with pytest.raises(SystemExit) as exc:
+            main(args)
+        assert exc.value.code == 2
+    assert "does not accept a checkpoint" in capsys.readouterr().err
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("max_chars", [0, -1, True, 1.2])
+def test_invalid_limits(max_chars):
+    with pytest.raises(ValueError, match="max_chars"):
+        Analyzer(max_chars=max_chars)
+
+
+def test_cli_python_parity_and_character_limit(capsys):
+    q, a = "B는 어떤가요?", "A는 권하지 않습니다. B를 추천합니다."
+    analyzer = Analyzer(max_chars=10)
+    result = analyzer.analyze(q, a, include_spans=True, include_answer_verdict=True)
+    assert result["answer_verdict"]["reason"] == "input_too_long"
+    assert result["query_sentiment"] == "neutral"
+    assert result["answer_evaluations"] is None
+    with pytest.raises(ValueError, match="long_input"):
+        analyzer.analyze(q, a)
+    options = ["analyze", q, "--answer", a, "--max-chars", "10", "--long-input"]
+    assert main([*options, "--spans", "--answer-verdict"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result == analyzer.analyze(q, a, long_input=True, include_spans=True, include_answer_verdict=True)
+    assert result["answer_verdict"]["long_input_used"] is True
+    assert main([*options, "--answer-verdict-only"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"answer_verdict": result["answer_verdict"]}
+
+
+def test_failures_isolated_and_visible(monkeypatch):
+    def out_of_memory(*args):
+        raise MemoryError()
+    monkeypatch.setattr("senti_lens.analyzer.interpret", out_of_memory)
+    result = Analyzer().analyze("How is A?", "Great.", include_answer_verdict=True)
+    assert result["query_sentiment"] == "neutral"
+    assert result["analysis_failures"] == {"answer_evaluations": "out_of_memory"}
+    assert result["answer_verdict"]["status"] == "failed"
+    assert result["answer_verdict"]["reason"] == "out_of_memory"

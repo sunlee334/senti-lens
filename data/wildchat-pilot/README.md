@@ -32,29 +32,13 @@ python data/wildchat-pilot/prepare_verdict_reviews.py \
   > artifacts/verdict-wildchat-ko.jsonl
 ```
 
-Train the mixed checkpoint using the HelpSteer3 guide, then run the command below. It writes the status counts, per-class metrics, and per-group label shares to a local JSON file. [Mixed-checkpoint training](../helpsteer3-verdict/README.md#train-and-evaluate-the-mixed-checkpoint)
+Evaluate the installed rules directly on the restored and annotated replies.
 
 ```bash
-senti-lens evaluate artifacts/answer-verdict-mixed.pt artifacts/verdict-wildchat-ko.jsonl \
-  --long-input > artifacts/verdict-wildchat-report.json
+senti-lens evaluate artifacts/verdict-wildchat-ko.jsonl --long-input > artifacts/verdict-wildchat-report.json
 ```
 
-| Metric on 25 replies | v2 synthetic baseline | v3 mixed checkpoint |
-| --- | ---: | ---: |
-| Classified replies, model / reviewer | 22 / 23 | 25 / 23 |
-| Three-class Macro F1 | 0.393 | 0.496 |
-| Positive-negative reversals | 0 | 0 |
-| Abstention rate | 12.0% | 0.0% |
-
-For the v2 baseline, 17 cases used long-input processing. The following historical class breakdown uses 22 model-classified and 23 reviewer-classified answers as the respective denominators.
-
-| v2 label | Precision | Recall | Model share | Reviewer share | Difference (percentage points) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Positive | 0.188 | 1.000 | 72.7% | 13.0% | +59.7 |
-| Neutral | 0.800 | 0.235 | 22.7% | 73.9% | −51.2 |
-| Negative | 1.000 | 0.333 | 4.5% | 13.0% | −8.5 |
-
-The v2 baseline labeled a calendar-making procedure and an evenly balanced comparison positive. It labeled a judgment about the difficulty of a singing technique neutral. Its Macro F1 increased from 0.324 on v1 to 0.393 on v2, while positive share error rose from +37.0 to +59.7 percentage points. In v3, neutral recall reached 94.1% and the positive share error was −1.0 point. All three reference negatives became neutral. [v3 training and results](../helpsteer3-verdict/README.md#held-out-results)
+The 25 replies have 23 reference sentiment labels and two reference review statuses. Each question has one reply. This sample does not measure variation across replies to the same question. [Metric definitions](../../README.md#read-an-evaluation-report) · [Historical v2 and v3 results](https://github.com/sunlee334/senti-lens/blob/47e7d5e2021e0c35a8772c7c18d42b962adab4c1/data/wildchat-pilot/README.md)
 
 ## Pilot selection
 
@@ -86,7 +70,7 @@ All counted first questions in these four languages had an assistant turn immedi
 
 ## Long-input observations
 
-The default seed-17 checkpoint trained on 104 authored examples processed eight pilot pairs per language within its 384-character limit. All 32 returned empty opinion lists. The other twelve pairs per language exceeded the limit. Reference opinion records would be needed to determine how many opinions the model missed.
+The historical 0.1 seed-17 checkpoint trained on 104 authored examples processed eight pilot pairs per language within its 384-character limit. All 32 returned empty opinion lists. The other twelve pairs per language exceeded the limit. Reference opinion records would be needed to determine how many opinions the model missed.
 
 With long-input mode enabled, the same checkpoint processed all 80 pilot pairs and 40 development pairs. Across these 120 pairs, 36 fit the default limit, 95 fit within 1,536 code points, and the longest had 3,848. For the 84 over-limit pairs, a comparison temporarily raised the dense scorer's length limit. The tiled scorer produced the same query sentiments, opinion ordering, spans, and polarity. The 36 shorter inputs also matched the original outputs. [Development sample](../wildchat-expansion/README.md)
 

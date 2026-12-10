@@ -18,8 +18,6 @@ def load_comparison():
 
 
 class QueryPredictor:
-    training_groups = {"model-train"}
-
     def predict_records(self, query):
         return "negative", None
 
@@ -28,23 +26,16 @@ def row(group, sentiment):
     return Example(group, None, sentiment, None, "en", None, group)
 
 
-def test_majority_uses_training_labels_and_methods_score_same_questions():
-    train = [row("source-a", "positive"), row("source-b", "positive")]
+def test_methods_score_same_reviewed_questions():
     test = [row(str(i), label) for i, label in enumerate(("neutral", "negative", "positive", None))]
-    result = load_comparison().compare(train, test, QueryPredictor(), lambda query: "neutral")
-    for name, expected in (("majority", "positive"), ("senti_lens", "negative"),
+    result = load_comparison().compare(test, QueryPredictor(), lambda query: "neutral")
+    for name, expected in (("senti_lens", "negative"),
                            ("cardiff_int8", "neutral")):
         assert result[name]["en"]["examples"] == 3
         assert result[name]["en"]["labels"][expected]["predicted"] == 3
     assert result["coverage"]["total"] == {
         "labeled": 3, "scored": 3, "skipped": 0, "skipped_by_reason": {},
     }
-
-
-@pytest.mark.parametrize("group", ["source", "model-train"])
-def test_comparison_rejects_groups_seen_by_either_train_source(group):
-    with pytest.raises(ValueError, match="overlap"):
-        load_comparison().compare([row("source", "positive")], [row(group, "neutral")], QueryPredictor())
 
 
 @pytest.mark.parametrize("long_input", [False, True])
@@ -67,12 +58,12 @@ def test_limits_apply_to_all_methods_on_identical_originals(long_input):
 
     scoring = [row("full", "negative"), row(" full ", "positive"),
                replace(row("ไทย", "neutral"), query_language="th"), row("ignored", None)]
-    report = module.compare([row("train", "neutral")], scoring, Limited(), reference,
+    report = module.compare(scoring, Limited(), reference,
                             long_input=long_input)
     expected = ["full", " full "] if long_input else ["full"]
     assert senti_calls == [(q, {"long_input": True} if long_input else {}) for q in expected]
     assert ref_calls == expected + ["ไทย"]
-    for method in ("majority", "senti_lens", "cardiff_int8"):
+    for method in ("senti_lens", "cardiff_int8"):
         assert report[method]["en"]["examples"] == len(expected)
         assert sum(r["examples"] for r in report[method].values()) == len(expected)
     reasons = {} if long_input else {"senti_lens_char_limit": 1}
@@ -93,7 +84,7 @@ def test_reference_failure_is_visible():
         raise ValueError("invalid logits")
 
     with pytest.raises(ValueError, match="invalid logits"):
-        load_comparison().compare([row("train", "neutral")], [row("eligible", "positive")],
+        load_comparison().compare([row("eligible", "positive")],
                                   QueryPredictor(), broken)
 
 
@@ -142,8 +133,8 @@ def test_comparison_uses_each_validated_observation_once():
     merged = row("dev", "neutral")
     complementary = replace(merged, query_sentiment=None, query_holder="self")
     compare = load_comparison().compare
-    report = compare([row("train", "positive")], [merged, complementary], QueryPredictor())
+    report = compare([merged, complementary], QueryPredictor())
     assert report["senti_lens"]["en"]["examples"] == 1
     with pytest.raises(ValueError, match="conflicting query_sentiment"):
-        compare([row("train", "positive")], [merged, replace(merged, query_sentiment="negative")],
+        compare([merged, replace(merged, query_sentiment="negative")],
                 QueryPredictor())

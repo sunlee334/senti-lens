@@ -239,3 +239,35 @@ def test_reviewed_tie_distinct_from_unreviewed_and_conflicts_with_labels(tmp_pat
         assert f"{path}:1" in str(error.value) and f"{path}:2" in str(error.value)
     with pytest.raises(ValueError, match="query_review=tie.*query_sentiment"):
         load_jsonl(write_rows(tmp_path / "single", dict(row, query_review="tie")))
+
+
+def load_example(tmp_path, **extra):
+    row = {"query": "A?", "query_language": "en", "group_id": "heldout",
+           "answer": "Absolutely!", "answer_language": "en", **extra}
+    path = tmp_path / "annotated.jsonl"
+    path.write_text(json.dumps(row) + "\n")
+    return load_jsonl(path)[0]
+
+
+def test_query_only_target_allows_unreviewed_slice_and_reviewed_mentions(tmp_path):
+    link = {"target": {"source": "query", "start": 0, "end": 1}, "aspect": None,
+            "evidence": {"source": "answer", "start": 0, "end": 10}, "sentiment": "positive"}
+    assert load_example(tmp_path, answer_evaluations=[link]).query_only_target is None
+    assert load_example(tmp_path, query_only_target=None).query_only_target is None
+    for flag in (True, False):
+        assert load_example(tmp_path, query_only_target=flag, answer_evaluations=[link]).query_only_target is flag
+    assert load_example(tmp_path, query_only_target=False, answer_evaluations=[]).query_only_target is False
+
+
+@pytest.mark.parametrize("fields", [
+    {"query_only_target": True}, {"query_only_target": False}, {"query_only_target": "true"},
+    {"query_only_target": 1, "answer_evaluations": []},
+    {"query_only_target": True, "answer_evaluations": []},
+    {"query_only_target": True, "answer_evaluations": [{
+        "target": None, "aspect": None, "evidence": {"source": "answer", "start": 0, "end": 10},
+        "sentiment": "positive",
+    }]},
+])
+def test_invalid_query_only_target_annotation_reports_line(tmp_path, fields):
+    with pytest.raises(ValueError, match="jsonl:1: .*query_only_target"):
+        load_example(tmp_path, **fields)
