@@ -9,4 +9,4 @@ dist/
 .DS_Store
 *.pt
 lean/.lake/
-/data/wildchat-pilot/local/
+/data/*/local/

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "module": "Model.DecisionCoverage",
+  "declarations": [
+    {
+      "name": "DecisionCoverage.decided",
+      "kind": "definition",
+      "type": "Nat → Nat → Int",
+      "typeHash": "b63b7c8a3bded06b06814815fd08f191ecd0ff31b3032daf03c9a609b69a5304",
+      "valueHash": "bae91cea4cffb4cf7416312a871ab3e1f59d283ae886f5105d9526c8833f06cf"
+    },
+    {
+      "name": "DecisionCoverage.partition",
+      "kind": "theorem",
+      "type": "∀ (correct wrong deferred : Nat), have labelled := correct + wrong + deferred; DecisionCoverage.decided labelled deferred = ↑correct + ↑wrong ∧ ↑correct ≤ DecisionCoverage.decided labelled deferred ∧ DecisionCoverage.decided labelled deferred ≤ ↑labelled",
+      "typeHash": "f13fba005351d40f2b20314cb5f9a9728a6d8e1326df8ee430ac9e55a513af90",
+      "valueHash": null
+    }
+  ]
+}

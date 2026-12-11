@@ -7,8 +7,53 @@ def pattern(source: str) -> re.Pattern[str]:
     return re.compile(source, re.IGNORECASE | re.VERBOSE)
 
 
+# Only asserted verb forms express the writer's stance. A vote count, an
+# embedded question and a negated endorsement can all name the same position.
+_ASSERT = r"(?:합니다|한다|해요|해|하지만|하겠습니다)"
+_COPULA = r"(?:입니다|이에요|이다)"
+_STANCE_END = rf"(?:{_ASSERT}|{_COPULA})(?![가-힣])"
+_ASSESSMENT_END = rf"(?:(?:적(?:인\s*입장)?)?{_COPULA}|적으로\s*(?:평가|생각){_ASSERT})(?![가-힣])"
+TOPIC_ASSESSMENT = pattern(rf"(?:긍정|부정|중립)적{_COPULA}")
+STANCE_WORDS = ("찬성", "반대", "긍정", "부정", "중립")
+STANCE_OBJECT = pattern(
+    r"(?<!\w)([가-힣\d]+(?:\s+(?:도입|시행|폐지))?)에(?:는|도)?\s*"
+    r"(?=대해|대한|대하여|관해|관하여|찬성|반대)"
+)
+STANCE_SUBJECT = pattern(r"(?<!\S)(?!\S*(?:에|에서|대해서|관해서|으로)는\s)(?P<noun>\S+?)(?:은|는|이|가)\s+")
+
+# Volitional endings distinguish the writer's choice from purchase history, a
+# possibility or an instruction. A repeat visit/viewing is evaluative evidence.
+_WILL = r"(?:겠습니다|겠어요|겠다|려고\s*(?:합니다|해요|한다)|기로\s*(?:했습니다|했어요|했다))"
+_AGAIN = r"(?:다시(?:는)?|두\s*번(?:\s*다시)?|한\s*번\s*더|또)"
+_BUY = r"(?:재구매|재방문|재관람|구매|구입)(?:를|을)?\s*하|사"
+_REPEAT = rf"{_AGAIN}\s*(?:찾아가|찾|방문하|관람하|보|가|사|구매하)"
+_INTEND = r"할\s*(?:생각|의향|의사|계획|마음)(?:(?:이|가|은|는)?\s*있(?:습니다|어요|다)|입니다|이에요)"
+_ACTION_YES = rf"""(?<![가-힣])(?:(?:{_BUY}|{_REPEAT}){_WILL}
+    |(?:재구매|재방문|재관람|구매|구입){_INTEND}|{_REPEAT}고\s*싶(?:습니다|어요|다))(?![가-힣])"""
+_ACTION_NO = rf"""(?<![가-힣])(?:(?:반품|환불)(?:을|를)?\s*하{_WILL}
+    |(?:재구매|재방문|재관람|구매|구입)할\s*(?:생각|의향|의사|계획|마음)(?:이|가|은|는)?\s*없(?:습니다|어요|다)
+    |(?:{_BUY}|{_REPEAT}|보|찾아가)지\s*않(?:겠습니다|겠어요|겠다|을\s*(?:겁니다|거예요))
+    |(?:{_BUY}|{_REPEAT}|쓰|사용하|찾아가|보)고\s*싶지\s*않(?:습니다|아요|다)
+    |(?:차라리|대신)\s*(?:다른|딴)\s*[가-힣]{{1,10}}(?:을|를)\s*(?:고르|택하|선택하){_WILL}
+    |다른\s*(?:대안|선택지|제품|모델|곳)(?:을|를|으로|로)?\s*(?:알아보|찾아보|바꾸|옮기|갈아타){_WILL}
+    |{_AGAIN}\s*안\s*(?:봅니다|볼래요|보겠습니다|갑니다|가겠어요|삽니다|사겠습니다))(?![가-힣])"""
+ACTION_FORMS = (_ACTION_YES, _ACTION_NO)
+ACTION = pattern("|".join(ACTION_FORMS))
+COMPULSION = pattern(r"(?:어쩔\s*수\s*없이|마지못해|(?:업무상\s*)?의무(?:로|여서|라서))(?:\s|$)")
+ONLY_DUTY = pattern(r"^(?:(?:하지만|그렇지만|다만|그건|그것은|이는)\s+)*(?:업무상\s*)?의무일\s*뿐(?:입니다|이에요|이다)$")
+
+# A finite, affirmative edit of the author's prior assertion. Quoted marks
+# and third-party reports are masked or excluded before this is interpreted.
+REVISION = pattern(r"""(?<![가-힣])(?:정정|번복)(?:합니다|할게요|하겠습니다|하자면|할게)(?![가-힣])
+    |(?:추천|의견|판단|발언|말|입장|평가)(?:은|는|을|를)?\s*(?:철회|취소)(?:합니다|할게요|하겠습니다)(?![가-힣])""")
+
 # The strength distinguishes a decision about use from an individual quality.
 PREDICATES = [
+    (3, 1, _ACTION_YES),
+    (3, -1, _ACTION_NO),
+    (3, 1, rf"(?<![가-힣])(?:찬성{_STANCE_END}|긍정{_ASSESSMENT_END})"),
+    (3, -1, rf"(?<![가-힣])(?:반대{_STANCE_END}|부정{_ASSESSMENT_END})"),
+    (3, 0, rf"(?<![가-힣])중립{_ASSESSMENT_END}"),
     (
         2,
         0,
@@ -20,7 +65,7 @@ PREDICATES = [
         r"""추천(?:하기|하기는|하긴|드리기|드리긴)\s*(?:어렵|어려|힘들|힘듭)
         |권(?:하기|하긴|해\s*드리기)\s*(?:어렵|어려|힘들|힘듭)|비추천|부적합|부적절|비추(?!어)
         |피하(?:는\s*(?:편이|게|것이)\s*(?:좋|낫)|세요|길|십시오)|피하시|피해야
-        |(?:쓰|사용하|구매하|선택하|사)지\s*(?:마세|마시|말|않는\s*(?:편|게|것))
+        |(?:두|놓|쓰|신|읽|타|고르|택하|이용하|사용하|구매하|선택하|사|보)지\s*(?:마세|마시|말|않는\s*(?:편이|게|것이)\s*(?:좋|낫))
         |다른\s*(?:제품|모델|선택지|대안)(?:을|를)?\s*(?:찾|고르|택하|선택하)겠|거르(?:세|는\s*(?:편|게))|맞지\s*않|어울리지\s*않|무리(?:입|예|입니다|가\s*있)|포기하
         |\b(?:(?:would|will)\s+not\s+(?:buy|choose|pick)|wouldn.t\s+(?:buy|choose|pick)|avoid|unsuitable|inadvisable|inappropriate|skip|against)\b|لا\s*أنصح|ไม่แนะนำ""",
     ),
@@ -28,7 +73,7 @@ PREDICATES = [
         3,
         1,
         r"""추천|권장|권(?:합|하|해|할|하고|했|한다|합니다|드)|적합|적절
-        |어울(?:리|려|립)|잘\s*맞|알맞|제격|안성맞춤|적격|(?:고르|택하|구매하|선택하)겠|낫(?:다|습|네|다고)|더\s*나(?:아|은)|탁월한\s*선택|좋은\s*선택
+        |어울(?:리|려|립)|잘\s*맞|알맞|제격|안성맞춤|적격|(?:고르|택하|선택하)겠|낫(?:다|습|네|다고)|더\s*나(?:아|은)|탁월한\s*선택|좋은\s*선택
         |(?:선택|구매|사용)(?:해도|하셔도)\s*(?:좋|괜찮|무방)|(?:쓸|살|사용할)\s*만
         |(?:쓰|사용하|고르|사)는\s*(?:편이|게|것이)\s*(?:좋|낫)|무리(?:가|는)?\s*없
         |손(?:을)?\s*들|\b(?:(?:would|will)\s+(?:buy|choose|pick)|recommend(?:ed)?|suitable|ideal|worthwhile|excellent\s+choice)\b
@@ -59,9 +104,9 @@ PREDICATES = [
 ]
 PREDICATE = pattern("|".join(f"(?P<p{i}>{expr})" for i, (_, _, expr) in enumerate(PREDICATES)))
 
-ASPECT = pattern(r"""배터리(?:\s*수명)?|지속\s*시간|화면|디스플레이|해상도|선명도|밝기|조명|광량|눈부심|화질
+ASPECT = pattern(r"""배터리(?:\s*수명)?|(?:지속|상영)\s*시간|(?<![가-힣])시간|화면|디스플레이|해상도|선명도|밝기|조명|광량|눈부심|화질
     |가격|요금|비용|가성비|무게|바람|키보드|크기|음질|볼륨|소리|소음|풍량|속도|성능|응답|반응|지연|내구성|품질|디자인
-    |마감|촉감|착용감|휴대성|배송|포장|서비스|맛|향|발열|진동|조작성|설치|사용성|안정성|무선\s*연결
+    |마감|촉감|착용감|휴대성|출력|높이|초점|대비|보온|음정|배송|포장|서비스|맛|향|발열|진동|조작성|설치|사용성|안정성|무선\s*연결
     |\b(?:battery(?:\s+life)?|price|cost|weight|screen|display|brightness|light|sound|design|speed|quality|noise|service)\b
     |السعر|البطارية|ราคา|แบตเตอรี่""")
 INTENT = pattern(r"""야간|심야|밤(?:중)?|낮|주간|주말|평일|출근|퇴근|통근|출퇴근|출[장근]|여행|휴대|이동
@@ -76,6 +121,7 @@ USE_ALIASES = {
     "취침": "수면",
     "야외": "실외",
     "게이밍": "게임",
+    "수업": "강의",
     "안방": "침실",
     "조깅": "달리기",
     "출장": "출장",
@@ -96,13 +142,15 @@ USE_ALIASES = {
     "daytime": "낮",
     "집안": "실내",
 }
+USE_ACTIVITY = {"강의실": "강의", "헬스장": "운동"}
 # Containment is directional. Only known opposites justify rejecting a use.
 USE_PARENT = dict.fromkeys(("거실", "침실", "회의실", "강의실"), "실내")
 USE_OPPOSITE = {"실내": "실외", "실외": "실내", "낮": "밤", "밤": "낮", "평일": "주말", "주말": "평일"}
 ATTRIBUTION = pattern(r"""(?P<reporter>(?:사람들|사용자들|이용자들|다른\s*분들|후기들?|리뷰들?|고객|친구|지인|동료|타인|일각|누군가)(?:의\s*(?:의견|평가))?(?:에(?:서|서는|선)|은|는|가|이|도|들|에\s*따르면))
-    |(?:다고|라고|다는|라는|다는\s*말도)\s*(?:들|하|합|말|평|후기|리뷰|의견|주장|이야기|얘기|사람|분|하더|했|전|적|쓰|해)
+    |(?:다는|라는|한다는)\s*(?:광고|선전|홍보|글|평판)(?:[이가은는와과]|\s+)
+        |(?:다고|라고|다는|라는|다는\s*말도)\s*(?:들|하|합|말|평|후기|리뷰|의견|주장|이야기|얘기|사람|분|하더|했|전|적|쓰|해)
     |\b(?:they\s+(?:say|said)|according\s+to|reviews?\s+(?:say|claim)|someone\s+said|my\s+friend\s+(?:thinks|says))\b""")
-SELF = pattern(r"""저(?:는|도|라면|에게|한테)|제가|제\s*(?:생각|경험|결론|판단|소감|의견)|직접\s*(?:써|사용|경험)
+SELF = pattern(r"""저(?:는|도|라면|에게|한테)|제가|제\s*(?:생각|경험|결론|판단|소감|의견|입장|평가)|직접\s*(?:써|사용|경험)
     |개인적|내(?:가|게|\s*생각)|나는|제가\s*보기|\b(?:personally|i\s+(?:think|found|recommend|feel|prefer))\b""")
 # Match an affirmative assertion. Stems such as 동의하 also introduce negations.
 ENDORSE = pattern(r"""(?:동의|공감)(?:합니다|했습니다|한다|해요|했어요|한다는\s*입장입니다)(?![가-힣])
@@ -111,17 +159,19 @@ QUOTE_LINK = pattern(r"""\s*(?:이?라는|이?란|라고\s*한|다는)?\s*
     (?:(?:의견|평가|생각|주장|말)(?:에(?:는|도)?|에는|에도)?\s*)?(?:(?:저|나)(?:도|는)\s*)?""")
 CONCLUSION = pattern(r"""결론|종합(?:하면|해|적으로)|전반적|전체적|총평|최종|결국|따라서|그러므로|그래서|정리(?:하면|하자면)
     |한마디로|요약(?:하면|하자면)|\b(?:overall|ultimately|in\s+conclusion|therefore|all\s+in\s+all)\b""")
-BALANCE = pattern(r"""장단점|일장일단|우열(?:을|이)?\s*(?:가리기|없|정하기)|(?:용도|취향|상황|선호|조건|기준|(?<=[가-힣])(?:한지|는지))에\s*따라
+BALANCE = pattern(r"""어느\s*쪽도\s*(?:우세하|낫)지\s*않|장단점|일장일단|우열(?:을|이)?\s*(?:가리기|없|정하기)|(?:용도|취향|상황|선호|조건|기준|(?<=[가-힣])(?:한지|는지))에\s*따라
     |각각(?:의)?\s*장점|어느\s*(?:한쪽|쪽)(?:이|을|도)?\s*.{0,12}(?:어렵|없)|각기\s*다른|\b(?:pros\s+and\s+cons|depends\s+on\s+your|equally\s+good)\b""")
 UNKNOWN = pattern(r"""(?:어떤|어느|무슨)\s*(?:모델|제품|기기|기종|대상|용도).{0,48}?(?:인지|뜻하는지|알려|말씀|인가요)|(?:정보|자료|맥락|단서|근거|경험|사양|설명|내용|증거)(?:이|가|은|는|만으로는|만으론|만으로|으로는)?\s*(?:더\s*)?(?:부족|없|필요)
+    |(?:찬성|반대)(?:하지(?:는|도)?\s*(?:않|못)|할\s*수\s*없|하기(?:는|가)?\s*(?:어렵|어려|힘들))[가-힣]*
     |(?:판단|평가|확인|단정|답변|비교|결정|말씀)(?:은|는|가|을|이|하기|하기는|할\s*수|하기엔|하긴|드리기|하기가)?\s*(?:아직\s*)?(?:어렵|어려|불가|못|없|힘)
     |(?:알|말할)\s*수\s*없|모르(?:겠|고|는|니|다|지)|모릅|미정|불분명|불확실|글쎄|애매|모호|확신(?:이|할\s*수)?\s*없
     |\b(?:not\s+sure|can't\s+tell|cannot\s+tell|insufficient|unclear|i\s+don.t\s+know|not\s+enough\s+information)\b""")
 
 # Measurements and concrete descriptive predicates support a neutral decision.
-FACT = pattern(r"""(?<!\d)\d+(?:[.,]\d+)?\s*(?:kg|cm|mm|mah|gb|hz|분|시간|원|개|단계|초|년|월|일|인치|g\b)
+FACT = pattern(r"""(?<!\d)\d+(?:[.,]\d+)?\s*(?:kg|cm|mm|mah|gb|hz|분|시간|원|개|단계|초|년|월|일|인치|g)
+    (?=$|[^\w]|(?:입니|이다|이에요|예요|이며|이고|부터|까지|이상|이하|정도|가량|동안|마다)|(?:으로|[의로에이가는은을를씩])(?![가-힣]))
     |(?:할|볼|바꿀|열|찾을|얻을|쓸)\s*수\s*있(?:습|어|다)|(?:에|안에|위에|옆에)\s*(?:있습니다|있어요|있다)
-    |(?:종류|방식|위치|색상|형태)(?:입니다|예요|이에요)|(?:와|과|서로|마다)\s*다(?:릅|른|르)
+    |(?:종류|방식|위치|색상|형태|제도)(?:입니다|예요|이에요)|(?:와|과|서로|마다)\s*다(?:릅|른|르)
     |(?:제공|지원|탑재|장착|포함|구성|측정|출시|설계)(?:합|한|하|돼|되|했|됩)
     |\b(?:contains?|weighs?|includes?|measures?|is\s+(?:made|located))\b""")
 PROCEDURE = pattern(r"""(?:누르|눌러|선택|확인|설정|연결|입력|교체|열|닫|끄|켜|실행|참고|기다리|분리|끼우|넣|설치)

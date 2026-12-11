@@ -73,7 +73,7 @@ def audit_splits(splits):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("splits", nargs="+", metavar="NAME=PATH",
-                        help="A named SentiLens JSONL file, e.g. train=examples/train.jsonl")
+                        help="A named SentiLens JSONL file, e.g. dev=examples/verdict-dev.jsonl")
     args = parser.parse_args()
     splits = {}
     for spec in args.splits:

@@ -4,12 +4,11 @@ import json
 import pytest
 
 from senti_lens import Analyzer, evaluate
-from senti_lens.analyzer import _Analysis
-from senti_lens.data import Evaluation, Example, Span, VerdictAnnotation
+from senti_lens.data import Example, Span, VerdictAnnotation
 
 
 def example(group, query, answer, label=None, *, status="classified", evidence=(), observation=None):
-    return Example(query, answer, None, None, "en", "en" if answer else None, group,
+    return Example(query, answer, "en", "en" if answer else None, group,
                    answer_verdict=VerdictAnnotation(status, label, evidence), observation_id=observation)
 
 
@@ -33,37 +32,42 @@ def test_review_metrics_use_reviewed_denominators_and_equal_query_weights():
     json.dumps(report, allow_nan=False)
 
 
+def test_scores_only_reviewed_replies_to_the_same_question():
+    query = "I hate this. How is A?"
+    positive = example("g", query, "I recommend it.", "positive", observation="1")
+    negative = example("g", query, "I would not buy it.", "negative", observation="2")
+    query_only = replace(positive, group_id="question", query="I am delighted.", answer=None,
+                         answer_language=None, answer_verdict=None)
+    report = evaluate(Analyzer(), [positive, negative, query_only])
+    assert set(report) == {"answer_verdict"}
+    scores = report["answer_verdict"]
+    assert scores["total_observations"] == 3
+    assert scores["reviewed_observations"] == 2
+    for label in ("positive", "negative"):
+        assert scores["groups"]["g"]["labels"][label]["matched"] == 1
+
+
 def test_offset_metrics_and_unreviewed_mask(monkeypatch):
     row = example("a", "Question?", "abcdefgh", "positive", evidence=(Span("answer", 0, 5), Span("answer", 3, 8)))
-    target = Span("query", 0, 8)
-    hit = Evaluation(target, None, Span("answer", 0, 5), "positive")
-    wrong = Evaluation(target, None, Span("answer", 1, 6), "positive")
-    row = replace(row, query_sentiment="negative", query_holder="self", evaluations=(hit,), query_only_target=True)
     analyzer = Analyzer()
     calls = []
-    def analyze(query, answer, *, long_input):
+
+    def predict(query, answer, *, long_input):
         calls.append((query, answer))
-        return _Analysis("negative", [hit, wrong], {
-            "status": "classified", "label": "positive", "reason": "author_opinion",
-            "evidence_spans": [{"start": 1, "end": 6}], "long_input_used": False,
-        }, {})
-    monkeypatch.setattr(analyzer, "_analyze", analyze)
-    report = evaluate(analyzer, [row, replace(row, observation_id="other", query_sentiment=None,
-                                              evaluations=None, query_only_target=None, answer_verdict=None)])
+        return {"status": "classified", "label": "positive", "reason": "author_assessment",
+                "evidence_spans": [{"start": 1, "end": 6}], "long_input_used": False}
+
+    monkeypatch.setattr(analyzer, "predict_answer_verdict", predict)
+    report = evaluate(analyzer, [row, replace(row, observation_id="other", answer_verdict=None)])
     assert calls == [(row.query, row.answer)]
     assert report["answer_verdict"]["evidence"]["exact_answers"] == 0
     assert report["answer_verdict"]["evidence"]["character_overlap"]["recall"] == 5/8
-    scores = report["languages"]["en"]
-    assert scores["query"]["by_holder"]["self"]["labels"]["negative"]["matched"] == 1
-    assert scores["answer"]["inference"]["query_only_target"]["f1"] == pytest.approx(2/3)
 
 
-def test_oversize_inputs_record_failures_without_losing_query_or_next_row():
-    first = replace(example("a", "A?", "I recommend it.", "positive"), query_sentiment="neutral", evaluations=())
+def test_oversize_inputs_record_failures_without_losing_next_row():
+    first = example("a", "A?", "I recommend it.", "positive")
     second = example("b", "B?", None, status="unavailable")
     result = evaluate(Analyzer(max_chars=2), [first, second])
-    assert result["languages"]["en"]["query"]["examples"] == 1
-    assert result["length_failures"]["answer"] == {"en": 1}
     assert result["answer_verdict"]["status_counts"] == {"failed": 1, "unavailable": 1}
     assert result["answer_verdict"]["group_mae_pp"] is None
 
@@ -77,27 +81,36 @@ def test_scoring_never_changes_inference_and_gold_is_not_an_input():
     assert analyzer.predict_answer_verdict(row.query, row.answer) == before
 
 
-@pytest.mark.parametrize("field,value,error", [
-    ("target", Span("query", 2, 3), "target must satisfy"),
-    ("aspect", Span("article", 0, 1), "aspect.source"),
-    ("evidence", Span("query", 0, 1), "evidence.source"),
-    ("sentiment", "mixed", "sentiment"),
+def test_decision_quality_compares_only_reference_labelled_answers():
+    rows = [
+        example("a", "A?", "I recommend it.", "positive"),
+        example("b", "A?", "I recommend it.", "negative"),
+        example("c", "A?", "…", "neutral"),
+        example("d", "A?", "I recommend it.", status="needs_review"),
+        example("e", "A?", None, status="unavailable"),
+        replace(example("f", "A?", "I recommend it.", "positive"), answer_verdict=None),
+    ]
+    report = evaluate(Analyzer(), rows)["answer_verdict"]
+    assert report["decision_quality"] == {
+        "labelled": 3, "decided": 2, "correct": 1, "coverage": 2/3,
+        "accuracy": 1/3, "accuracy_when_decided": 1/2,
+        "reference_needs_review": 1, "classified_on_review": 1,
+    }
+    assert report["groups"]["c"]["decision_quality"]["accuracy_when_decided"] is None
+    assert report["groups"]["d"]["decision_quality"]["coverage"] is None
+    assert report["groups"]["f"]["decision_quality"]["accuracy"] is None
+
+
+@pytest.mark.parametrize("evidence,error", [
+    ((Span("query", 0, 1),), "evidence_spans.source"),
+    ((Span("answer", 1, 6),), "must satisfy"),
+    ((Span("answer", 0, 1), Span("answer", 0, 1)), "duplicate"),
+    ([Span("answer", 0, 1)], "tuple"),
 ])
-def test_invalid_direct_annotations_rejected_before_scoring(field, value, error, monkeypatch):
+def test_invalid_direct_annotations_rejected_before_scoring(evidence, error, monkeypatch):
     good = example("ok", "Q", "good", "positive")
-    record = replace(Evaluation(None, None, Span("answer", 0, 4), "positive"), **{field: value})
-    invalid = replace(good, group_id="invalid", evaluations=(record,))
+    invalid = replace(good, group_id="invalid", answer_verdict=VerdictAnnotation("classified", "positive", evidence))
     analyzer = Analyzer()
-    monkeypatch.setattr(analyzer, "_analyze", lambda *args, **kwargs: pytest.fail("analyze called"))
+    monkeypatch.setattr(analyzer, "predict_answer_verdict", lambda *args, **kwargs: pytest.fail("analyze called"))
     with pytest.raises(ValueError, match=error):
         evaluate(analyzer, [good, invalid])
-
-
-def test_complementary_rows_count_once_and_ties_mask_only_question():
-    first = replace(example("g", "A?", "Great.", "positive"), query_sentiment="neutral")
-    second = replace(first, query_sentiment=None, evaluations=())
-    tied = replace(first, query="B?", query_sentiment=None, query_review="tie", evaluations=())
-    report = evaluate(Analyzer(), [first, second, tied])
-    assert report["answer_verdict"]["total_observations"] == 2
-    assert report["languages"]["en"]["query"]["examples"] == 1
-    assert report["languages"]["en"]["answer"]["inference"]["all"]["samples"] == 2

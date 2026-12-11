@@ -12,12 +12,12 @@ from senti_lens.data import normalize_inputs, query_fingerprint
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="directory containing the upstream .jsonl.gz files")
-    parser.add_argument("destination", type=Path, help="new directory for the train, dev, and test JSONL files")
+    parser.add_argument("destination", type=Path, help="new directory for the reviewed JSONL splits")
     args = parser.parse_args()
     if args.destination.exists():
         parser.error(f"Destination already exists: {args.destination}")
     manifest = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
-    outputs = {split: [] for split in ("train", "dev", "test")}
+    outputs = {split: [] for split in ("train", "dev", "test", "blind", "confirmation")}
     queries = set()
     for filename, source in manifest["files"].items():
         path = args.source / filename

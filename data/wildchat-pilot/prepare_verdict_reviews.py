@@ -8,10 +8,11 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sources", nargs="+", type=Path, help="Restored pilot and reserve JSONL files")
+    parser.add_argument("sources", nargs="+", type=Path, help="Restored conversation JSONL files")
+    parser.add_argument("--annotations", type=Path, default=Path(__file__).with_name("verdict-reviews-ko.json"),
+                        help="Verdict annotations keyed by conversation group")
     args = parser.parse_args()
-    annotations_path = Path(__file__).with_name("verdict-reviews-ko.json")
-    annotations = json.loads(annotations_path.read_text(encoding="utf-8"))
+    annotations = json.loads(args.annotations.read_text(encoding="utf-8"))
     rows = {}
     for source in args.sources:
         with source.open(encoding="utf-8") as stream:

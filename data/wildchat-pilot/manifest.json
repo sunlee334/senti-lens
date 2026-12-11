@@ -895,27 +895,5 @@
       "model": "gpt-3.5-turbo-0301",
       "language": "th"
     }
-  ],
-  "blind_round_1": [
-    "wildchat-25ef590259c9f541110a8a122aea4c2a",
-    "wildchat-497069bcf73c0b87f175457f850be99c",
-    "wildchat-4a2e5d9471e82e4149eb7479b901fe4b",
-    "wildchat-4e981b05c460f9a5f846e7dc35c90fc3",
-    "wildchat-500054ed3761aee38694ae7cfce3e3a2",
-    "wildchat-65c392b9b5c6b0f0c1356a01f1fcbaa9",
-    "wildchat-6f3ff736a72b1c88db9f223bda21c75d",
-    "wildchat-76916cbc0f45f945a71356b86687b764",
-    "wildchat-7b52c2cc2bf59b436fa59b20f55be801",
-    "wildchat-825be8bda76735c04418ae3e908d6e6b",
-    "wildchat-8d1519ca88720abee694aab400c1d20b",
-    "wildchat-98cef8ddfc78c3d2f48c670b81388711",
-    "wildchat-9b5869fa0e54372f745d4a19b54d69e2",
-    "wildchat-ac5c1135a2e406b4f0a2d192a62d1324",
-    "wildchat-be7970ac2114fadc09dc00edb1ec804f",
-    "wildchat-cbe493ee2f9c175b01254315ff0cc26c",
-    "wildchat-cd10a0eb4ab83c32c412a1ea70586f2f",
-    "wildchat-d1adbfcf32216fb8ae811cc9793a411a",
-    "wildchat-d20a23898ddfc8e7c774c13d6ee88c6a",
-    "wildchat-e040a4bd7f540208f118c7376baeffa2"
   ]
 }

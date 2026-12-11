@@ -8,7 +8,9 @@ from dataclasses import dataclass, replace
 from unicodedata import normalize
 
 from . import rules_lexicon as lex
-from .data import Evaluation, Span
+from .choice import read_choices
+from .data import Span
+from .reply_purpose import read_reply_purpose
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,8 @@ class Mention:
 
 @dataclass(frozen=True)
 class Opinion:
-    evaluation: Evaluation
+    label: str
+    aspect: Span | None
     entity: str
     use: str
     strength: int
@@ -34,6 +37,8 @@ class Opinion:
     context: Span
     compared_with: str = ""
     required_use: str = ""
+    explicit_stance: bool = False
+    behavioral_intent: bool = False
 
 
 # Only one-to-one substitutions are allowed on the working copy.
@@ -45,7 +50,7 @@ _TRANSLATE[0x3000] = " "
 _JAMO_SYLLABLE = re.compile(r"[ᄀ-ᄒ][ᅡ-ᅵ][ᆨ-ᇂ]?|[가-힣][ᆨ-ᇂ]")
 
 
-def _working_text(original: str) -> tuple[str, list[int] | None]:
+def _working_answer(original: str) -> tuple[str, list[int] | None]:
     text = original.translate(_TRANSLATE)
     if not _JAMO_SYLLABLE.search(text):
         return text, None
@@ -72,12 +77,16 @@ _WORD = re.compile(r"[가-힣]+")
 _PARTICLE = re.compile(
     r"(?P<noun>[가-힣]+?)(?:에서는|으로는|에게는|에는|보다|말고|대신|이랑|이란|은|는|이|가|을|를|의|와|과|도)$"
 )
+_USE_WORD = re.compile(r"([가-힣]{2,}?)(?:에|에서|에는|에서의|을|를|할|하기|용|용으로)")
+_POSSESSIVE_HEAD = re.compile(r"의\s+(원리|특징|역할|용법|유래|장단점)(?=[을를은는이가와과\s?]|$)")
+_FACT_PARTICLE = re.compile(r"(?:은|는|이|가|의)\s*")
 _USAGE = re.compile(r"([가-힣]{2,15}?)(?:에서(?:는|도)?|에는|용으로(?:는)?|할\s*때|할\s*목적)")
 _STOP = set(
     """그건 그거 이것 이건 저건 그것 그걸 저 제 나 내 우리 본인 개인 자신 사용자 사람 사람들 전문가 답변 질문 경우 결과 모두 누구 이것 그것 제품 기기
 모델 장치 물건 것 편 점 면 수 중 때문 여기 저기 비교 사용 선택 취향 용도 목적 하나 장단점 조건 상황 편이
 장점 단점 문제 부족 정보 판단 구매 대안 대신 결론 경험 실제 추천 모두 제일 때 다른 어떤 대체로 각각
-우선 다음 정도 평가 소감 결론 요약 추천 이 그 저희 저쪽 쪽 부분 전체 전반 기본 처음 마지막 작동 구성 기능 방법 메뉴 순서 단계""".split()
+우선 다음 정도 평가 소감 결론 입장 요약 추천 이 그 저희 저쪽 쪽 부분 전체 전반 기본 처음 마지막 작동 구성 기능 방법 메뉴 순서 단계
+주고 용도로 쓰기 사용하기 선택하기 구매하기 대해 대해서 관해 관해서""".split()
 )
 _EN_STOP = set(
     """i a an the how what which would could should can do does did you is are was be it this that in for
@@ -85,7 +94,7 @@ on and to like love good bad great think about recommend please my we me better 
 has have with use option model product review really so very its your suitable worth much why when any by feel happy""".split()
 )
 _SPLIT = re.compile(
-    r"""[!?。！？؟\n]+|(?<!\d)\.|\.(?!\d)|[,，;；]+|(?<=지만)(?=\s|[가-힣])|(?<=으나)(?=\s)|(?<=는데)(?=\s)
+    r"""(?<=와\s달리)(?=\s)|(?<=과\s달리)(?=\s)|[!?。！？؟\n]+|(?<!\d)\.|\.(?!\d)|[,，;；]+|(?<=지만)(?=\s|[가-힣])|(?<=으나)(?=\s)|(?<=는데)(?=\s)
     |(?=(?<!\S)(?:하지만|그러나|반면(?:에)?|다만|그래도|결론적으로|따라서|그러므로|결국|그렇지만|although|however|but|whereas)(?![a-z]))""",
     re.VERBOSE | re.IGNORECASE,
 )
@@ -109,7 +118,6 @@ _EMBEDDED_QUESTION = re.compile(
 _UNCERTAIN_Q = re.compile(
     r"(?:나요|가요|까요|는지|한지|할지|을지|인지|습니까|으려나|을까|을까요|어떤가|어떻|어때|맞나|괜찮나|추천해\s*주|추천해줘)"
 )
-_EN_ASK = re.compile(r"^\s*(?:is|are|would|could|should|do|does|can|what|which|how)\b", re.IGNORECASE)
 
 
 def _clauses(text: str):
@@ -129,7 +137,7 @@ def _trimmed(text: str, start: int, end: int):
         start += 1
     while end > start and text[end - 1].isspace():
         end -= 1
-    if start < end:
+    if start < end and text[start:end] not in {"하지만", "그렇지만"}:
         yield start, end
 
 
@@ -140,8 +148,10 @@ def _visible(text: str) -> str:
     closer = ""
     for mark in _QUOTE_MARK.finditer(text):
         i = mark.start()
-        if mark[0] == "'" and i and i + 1 < len(text) and text[i - 1].isalnum() and text[i + 1].isalnum():
-            continue
+        if mark[0] == "'" and i and i + 1 < len(text):
+            left, right = text[i - 1], text[i + 1]
+            if left.isalnum() and right.isalnum() and not (_WORD.fullmatch(left) or _WORD.fullmatch(right)):
+                continue
         if opening is None:
             if mark[0] in _QUOTE_PAIRS:
                 closer, opening = _QUOTE_PAIRS[mark[0]], i
@@ -171,12 +181,15 @@ def _use_mentions(text: str):
     starts = {start for start, _ in uses}
     for m in _USAGE.finditer(text):
         if not any(position in starts for position in range(m.start(), m.end())):
-            uses.append((m.start(), m[1]))
+            uses.append((m.start(), lex.USE_ALIASES.get(m[1], m[1])))
     return sorted(uses)
 
 
 def _mentions(text: str, source: str, base: int, focus: Mention | None = None):
-    result = []
+    result = [
+        Mention(m[1], Span(source, base + m.start(1), base + m.end(1)))
+        for m in lex.STANCE_OBJECT.finditer(text)
+    ]
     for m in _ID.finditer(text):
         word = m[0]
         known = focus and word.lower() == focus.name
@@ -229,17 +242,34 @@ def _subjects(text: str, base: int, focus: Mention | None):
         # An unfamiliar topic or explicitly recommended object can introduce
         # another candidate. A subject in a causal subordinate clause (e.g.
         # "the lid leaks, so ...") describes the product already in focus.
-        if tail.startswith(("보다", "말고", "대신", "와 ", "과 ")):
+        if tail.startswith(("보다", "말고", "대신", "와 ", "과 ", "에")):
+            subjects.append(mention)
+        elif tail.startswith("의") and lex.ASPECT.match(tail[1:].lstrip()):
             subjects.append(mention)
         elif tail.startswith(("을", "를", "은", "는", "이", "가")):
             rest = tail[1:].lstrip()
-            if not rest or lex.PREDICATE.match(rest) or (lex.INTENT.match(rest) or lex.CONDITION.match(rest)):
+            describes_entity = tail.startswith(("은", "는", "이", "가")) and (
+                lex.FACT.match(rest) or lex.ASPECT.match(rest)
+            )
+            if not rest or describes_entity or lex.ACTION.search(rest) or any(
+                expression.match(rest) for expression in (lex.PREDICATE, lex.INTENT, lex.CONDITION)
+            ):
                 subjects.append(mention)
     return subjects
 
 
+def _fact_owner(clause: str, base: int, mentions: list[Mention]) -> Mention | None:
+    """Bind a description to the topic that directly bears the property."""
+    for mention in mentions:
+        particle = _FACT_PARTICLE.match(clause, mention.span.end - base)
+        if particle and (lex.FACT.match(clause, particle.end()) or lex.ASPECT.match(clause, particle.end())):
+            return mention
+    return None
+
+
 def _focus(query: str):
-    mentions = _mentions(query, "query", 0)
+    heads = {m.start(1) for m in _POSSESSIVE_HEAD.finditer(query)}
+    mentions = [m for m in _mentions(query, "query", 0) if m.span.start not in heads]
     if len(mentions) > 1:
         subjects = [
             m for m in mentions if not re.match(r"\s*(?:보다|에\s*비해)", query[m.span.end : m.span.end + 10])
@@ -276,13 +306,23 @@ def _focus(query: str):
     return None
 
 
-def _surface(text: str):
+def _external_condition(text: str) -> bool:
+    return any(text[max(0, cue.start() - 1):cue.end()] not in {"저라면", "나라면"}
+               for cue in lex.CONDITION.finditer(text))
+
+
+def _surface(text: str, topic: Mention | None):
     last_end = 0
+    conditional = _external_condition(text)
+    subject = lex.STANCE_SUBJECT.search(text)
+    author = lex.SELF.search(text)
+    subject_is_topic = subject and topic and subject["noun"].casefold() == topic.name
     for m in lex.PREDICATE.finditer(text):
         if m.start() < last_end:
             continue
         i = int(m.lastgroup[1:])
-        strength, sign, _ = lex.PREDICATES[i]
+        strength, sign, form = lex.PREDICATES[i]
+        action = form in lex.ACTION_FORMS
         start, end = m.span()
         if lex.NOMINAL_RECOMMENDATION.match(text, start):
             continue
@@ -292,6 +332,15 @@ def _surface(text: str):
         if m[0].lower() == "like" and re.match(r"\s+(?:a|an|the)\b", text[end : end + 24], re.IGNORECASE):
             continue
         pre = _PRE_NEG.search(text[max(0, start - 26) : start])
+        if m[0].startswith(lex.STANCE_WORDS):
+            other_speaker = subject and subject.end() <= start and not (author and author.end() <= start)
+            # In "이 영화는 긍정적입니다", the subject is the thing being judged.
+            describes_topic = subject_is_topic and lex.TOPIC_ASSESSMENT.fullmatch(m[0])
+            if pre or (other_speaker and not describes_topic):
+                continue
+        if action and (conditional or lex.COMPULSION.search(text, 0, start)
+                       or (pre and sign < 0) or _OUTER_NEG.match(text[end:end + 24])):
+            continue
         if pre:
             sign = -sign
             start = max(0, start - 26) + pre.start()
@@ -309,34 +358,7 @@ def _surface(text: str):
             while end < len(text) and "가" <= text[end] <= "힣":
                 end += 1
         last_end = end
-        yield start, end, strength, sign
-
-
-def query_sentiment(query: str) -> str:
-    text, _ = _working_text(query)
-    visible = _visible(text)
-    votes = []
-    for lo, hi in _clauses(visible):
-        clause = visible[lo:hi]
-        if lex.ATTRIBUTION.search(clause) and not lex.SELF.search(clause):
-            continue
-        english_question = _EN_ASK.search(clause)
-        for start, end, _, sign in _surface(clause):
-            if (
-                english_question
-                or _UNCERTAIN_Q.search(clause[start : min(len(clause), end + 7)])
-                or re.match(r"\s*(?:해\s*주|해주세요|좀|부탁)", clause[end : end + 24])
-                or (
-                    hi < len(text)
-                    and text[hi] in "?？"
-                    and end == len(clause)
-                    and not re.search(r"\b(?:i|my)\b|너무|정말|짜증|실망", clause, re.IGNORECASE)
-                )
-            ):
-                continue
-            votes.append(sign)
-    total = sum(votes)
-    return "positive" if total > 0 else "negative" if total < 0 else "neutral"
+        yield start, end, strength, sign, action
 
 
 def _aspect(text: str, base: int, left: int, right: int, previous: Span | None):
@@ -346,7 +368,7 @@ def _aspect(text: str, base: int, left: int, right: int, previous: Span | None):
     return previous
 
 
-def _asserted_predicates(clause: str):
+def _asserted_predicates(clause: str, topic: Mention | None):
     """Suppress an embedded question together with the uncertainty that governs it."""
     uncertain = []
     previous = 0
@@ -363,16 +385,16 @@ def _asserted_predicates(clause: str):
         previous = cue.end()
 
     index = 0
-    for start, end, strength, sign in _surface(clause):
+    for start, end, strength, sign, action in _surface(clause, topic):
         while index < len(uncertain) and uncertain[index][1] <= start:
             index += 1
         if index < len(uncertain) and uncertain[index][0] < end:
             continue
         if not lex.COURTESY.match(clause, start):
-            yield start, end, strength, sign
+            yield start, end, strength, sign, action
 
 
-def _read_opinions(clause, lo, mentions, uses, current, condition):
+def _read_opinions(clause, lo, mentions, uses, current, condition, topic, *, asserted_from=0):
     """Bind each authored predicate to its grammatical subject, purpose and evidence."""
     positions = [item.span.start for item in mentions]
     use_positions = [position for position, _ in uses]
@@ -391,7 +413,9 @@ def _read_opinions(clause, lo, mentions, uses, current, condition):
     previous = 0
     aspect = None
     opinions = []
-    for start, end, strength, sign in _asserted_predicates(clause):
+    for start, end, strength, sign, action in _asserted_predicates(clause, topic):
+        if start < asserted_from or (action and condition and not condition[1]):
+            continue
         if reported and not endorsement and (not author or start < author.end() or reported.start() > start):
             continue
 
@@ -407,7 +431,6 @@ def _read_opinions(clause, lo, mentions, uses, current, condition):
         aspect = _aspect(clause, lo, previous, start, aspect if strength < 3 else None)
         use_index = bisect_right(use_positions, start) - 1
         use = uses[max(use_index, 0)][1] if uses else ""
-        evidence_start = lo + start
         context_start = lo
         if condition:
             context_start, inherited_use, _ = condition
@@ -421,20 +444,17 @@ def _read_opinions(clause, lo, mentions, uses, current, condition):
                 if clause[tail : tail + 4].lstrip().startswith(("보다", "대신", "말고")):
                     compared_with = other.name
             if not compared_with and not condition:
-                context_start = min(max(lo, current.span.start), evidence_start)
+                context_start = min(max(lo, current.span.start), lo + start)
             if after < len(mentions) and mentions[after] != current:
                 context_end = positions[after]
-        if lex.CONDITION.search(clause, previous, start):
-            evidence_start = lo + previous
         label = "positive" if sign > 0 else "negative" if sign < 0 else "neutral"
-        evidence = Span("answer", evidence_start, lo + end)
-        evaluation = Evaluation(current.span if current else None, aspect, evidence, label)
         # Trim only the whitespace that precedes the next subject.
         while context_end > lo + end and clause[context_end - lo - 1].isspace():
             context_end -= 1
         opinions.append(
             Opinion(
-                evaluation,
+                label,
+                aspect,
                 current.name if current else "",
                 use,
                 strength,
@@ -442,18 +462,81 @@ def _read_opinions(clause, lo, mentions, uses, current, condition):
                 Span("answer", context_start, context_end),
                 compared_with,
                 use if exclusive else "",
+                explicit_stance=clause.startswith(lex.STANCE_WORDS, start),
+                behavioral_intent=action,
             )
         )
         previous = end
     return opinions
 
 
-def _decide(target, query_uses, query_aspects, answer, opinions, fallback) -> Decision:
+Scope = tuple[str, str, str]
+
+
+def _opinion_scope(opinion: Opinion, answer: str) -> Scope:
+    aspect = opinion.aspect
+    return (opinion.entity, opinion.use, answer[aspect.start:aspect.end].casefold() if aspect else "")
+
+
+class _Revisions:
+    """Track the latest explicit edit for each target, use and attribute."""
+
+    def __init__(self):
+        self.markers: dict[Scope, Span] = {}
+        self.pending: tuple[Scope, Span] | None = None
+
+    def finish(self, replacements=(), answer=""):
+        if self.pending is None:
+            return
+        scope, marker = self.pending
+        self.pending = None
+        if replacements:
+            for opinion in replacements:
+                self.markers[_opinion_scope(opinion, answer)] = marker
+        else:
+            self.markers[scope] = marker
+
+    def superseded(self, scope: Scope, passage: Span) -> bool:
+        if not self.markers:
+            return False
+        entity, use, attribute = scope
+        keys = ((entity, "", ""), (entity, use, ""), (entity, "", attribute), scope)
+        return any(key in self.markers and passage.start < self.markers[key].start for key in keys)
+
+    def withdrawal(self, target, covered_uses, query_aspects):
+        applicable = (marker for (entity, use, attribute), marker in self.markers.items()
+                      if (not target or not entity or entity == target.name)
+                      and (not use or use in covered_uses)
+                      and (not attribute or not query_aspects or attribute in query_aspects))
+        return max(applicable, key=lambda marker: marker.start, default=None)
+
+
+def _authored_revision(clause: str, target: Mention | None, is_question: bool) -> re.Match | None:
+    edit = lex.REVISION.search(clause)
+    if edit is None or is_question or lex.ATTRIBUTION.search(clause) or _external_condition(clause):
+        return None
+    subject = lex.STANCE_SUBJECT.search(clause, 0, edit.start())
+    if subject and not lex.SELF.search(clause, 0, edit.start()):
+        name = subject["noun"].casefold()
+        if name not in {"생각", "판단", "평가", "의견", "입장", "말"} and not (target and target.name == name):
+            return None
+    return edit
+
+
+def _decide(target, query_uses, query_aspects, answer, opinions, fallback, revisions) -> Decision:
     ranked = []
     covered_uses = query_uses | {lex.USE_PARENT[use] for use in query_uses if use in lex.USE_PARENT}
+    activity_uses = {lex.USE_ACTIVITY.get(use, use) for use in covered_uses}
     for opinion in opinions:
-        label = opinion.evaluation.sentiment
+        scope = _opinion_scope(opinion, answer)
+        if revisions.superseded(scope, opinion.context):
+            continue
+        _, _, attribute = scope
+        aspect = opinion.aspect
+        label = opinion.label
         use_matches = opinion.use in covered_uses
+        if not opinion.required_use:
+            use_matches = use_matches or lex.USE_ACTIVITY.get(opinion.use, opinion.use) in activity_uses
         restriction_matches = opinion.required_use in covered_uses
         required_domain = lex.USE_PARENT.get(opinion.required_use, opinion.required_use)
         if lex.USE_OPPOSITE.get(required_domain) in covered_uses:
@@ -469,42 +552,46 @@ def _decide(target, query_uses, query_aspects, answer, opinions, fallback) -> De
             if opinion.compared_with != target.name or label != "positive" or opinion.strength < 3:
                 continue
             label = "negative"
-        aspect = opinion.evaluation.aspect
-        aspect_matches = aspect and answer[aspect.start : aspect.end].casefold() in query_aspects
+        aspect_matches = attribute in query_aspects
         applies = bool(use_matches or restriction_matches or aspect_matches)
-        # A general, explicit verdict can settle a use question even when the
-        # use is omitted. A direct recommendation specific to that use wins a tie.
+        # A marked overall judgment can revise an earlier recommendation.
+        # A judgment limited to another use or attribute has no such priority.
         general_verdict = (
             opinion.conclusion
-            and opinion.strength == 3
-            and not (opinion.use or opinion.required_use or query_aspects)
+            and not (aspect or opinion.use or opinion.required_use or query_aspects)
         )
         priority = (applies or general_verdict, opinion.strength, applies, opinion.conclusion)
-        ranked.append((priority, label, opinion.context))
+        ranked.append((priority, label, opinion))
     if ranked:
         best = max(priority for priority, _, _ in ranked)
         # Keep one citation for each direction before collecting corroborating spans.
         selected = {}
-        for priority, label, span in ranked:
+        for priority, label, opinion in ranked:
             if priority == best:
-                selected.setdefault(label, span)
+                selected.setdefault(label, opinion)
         balance = fallback.get("balanced_assessment")
         if balance and best[1] < 3 and not best[3]:
             return Decision("neutral", "balanced_assessment", (balance,))
         if len(selected) > 1:
-            return Decision("neutral", "balanced_assessment", tuple(dict.fromkeys(selected.values())))
-        label, span = next(iter(selected.items()))
-        if best[1] == 3:
+            spans = tuple(dict.fromkeys(opinion.context for opinion in selected.values()))
+            return Decision("neutral", "balanced_assessment", spans)
+        label, opinion = next(iter(selected.items()))
+        if opinion.behavioral_intent:
+            reason = "behavioral_intent"
+        elif opinion.explicit_stance and label != "neutral":
+            reason = "direct_support" if label == "positive" else "direct_opposition"
+        elif best[1] == 3 and label != "neutral":
             reason = "direct_rejection" if label == "negative" else "direct_recommendation"
         else:
             reason = "author_assessment"
-        return Decision(label, reason, (span,))
+        return Decision(label, reason, (opinion.context,))
+    marker = revisions.withdrawal(target, covered_uses, query_aspects)
     for reason in ("insufficient_context", "balanced_assessment", "procedural_response", "factual_response"):
-        if reason in fallback:
+        if reason in fallback and (marker is None or marker.end <= fallback[reason].start):
             return Decision(
                 None if reason == "insufficient_context" else "neutral", reason, (fallback[reason],)
             )
-    return Decision(None, "insufficient_context", ())
+    return Decision(None, "insufficient_context", (marker,) if marker else ())
 
 
 def _postcondition(previous: Opinion, clause: str, end: int, mentions, uses, items) -> Opinion | None:
@@ -524,14 +611,16 @@ def _postcondition(previous: Opinion, clause: str, end: int, mentions, uses, ite
     return replace(previous, context=Span("answer", previous.context.start, end), required_use=restriction)
 
 
-def _interpret(q: str, a: str) -> tuple[list[Evaluation], Decision]:
+def _interpret(q: str, a: str) -> Decision:
     """Read the full answer once and resolve its verdict against the question."""
     target = _focus(q)
     query_uses = {use for _, use in _use_mentions(q)}
     query_aspects = {m[0].casefold() for m in lex.ASPECT.finditer(q)}
-    visible = _visible(a)
+    reading = read_reply_purpose(_visible(q), a, _visible(a))
+    visible = reading.visible
     opinions = []
     fallback = {}
+    revisions = _Revisions()
     current = target
     condition = None
     last_end = 0
@@ -541,6 +630,7 @@ def _interpret(q: str, a: str) -> tuple[list[Evaluation], Decision]:
         where = Span("answer", lo, hi)
         separator = visible[last_end:lo]
         if re.search(r"\n[^\S\n]*\n", separator):
+            revisions.finish()
             current = target
             previous_opinion = None
         last_end = hi
@@ -548,7 +638,23 @@ def _interpret(q: str, a: str) -> tuple[list[Evaluation], Decision]:
             condition = None
         mentions = _subjects(clause, lo, target)
         uses = _use_mentions(clause)
-        items = _read_opinions(clause, lo, mentions, uses, current, condition)
+        correction = _authored_revision(clause, target, visible[hi:hi + 1] == "?")
+        if correction:
+            revisions.finish()
+            edited_subject = mentions[-1] if mentions else current
+            attribute = lex.ASPECT.search(clause, 0, correction.end())
+            scope = (edited_subject.name if edited_subject else "", uses[0][1] if uses else "",
+                     attribute[0].casefold() if attribute else "")
+            revisions.pending = (scope, where)
+            if "철회" in correction[0] or "취소" in correction[0]:
+                revisions.finish()
+        items = _read_opinions(clause, lo, mentions, uses, current, condition, target,
+                               asserted_from=correction.end() if correction else 0)
+        if items or not correction:
+            revisions.finish(items, a)
+        if previous_opinion is not None and previous_opinion.behavioral_intent and lex.ONLY_DUTY.fullmatch(clause):
+            opinions.pop()
+            previous_opinion = None
         if previous_opinion is not None:
             qualified = _postcondition(previous_opinion, clause, hi, mentions, uses, items)
             if qualified is not None:
@@ -576,42 +682,87 @@ def _interpret(q: str, a: str) -> tuple[list[Evaluation], Decision]:
             continue
         if items:
             condition = None
-        elif lex.CONDITION.search(clause):
+        elif _external_condition(clause):
             condition = (lo, uses[-1][1] if uses else "", bool(lex.EXCLUSIVE.search(clause)))
-        if items and mentions:
-            current = mentions[-1]
-        if target and mentions and all(m.name != target.name for m in mentions):
-            # Allow general descriptive clauses (e.g. "제품의 무게는") but
-            # avoid using a different named product's specs as the verdict.
-            if any(m.name.isascii() for m in mentions):
-                continue
+        if items:
+            # An emotion has its own grammatical subject in "마음이 무겁다".
+            # A subsequent recommendation with no subject resumes the topic.
+            for mention in mentions:
+                if mention.name in {"마음", "기분"} and not (target and mention.name == target.name):
+                    continue
+                current = mention
+        elif lex.FACT.search(clause):
+            current = _fact_owner(clause, lo, mentions) or current
+        if target and current and current.name != target.name:
+            continue
         for reason, pattern in (
             ("insufficient_context", lex.UNKNOWN),
             ("balanced_assessment", lex.BALANCE),
             ("procedural_response", lex.PROCEDURE),
             ("factual_response", lex.FACT),
         ):
-            if reason not in fallback and pattern.search(clause):
+            if (reason not in fallback or revisions.markers) and pattern.search(clause):
                 fallback[reason] = where
-    return list(dict.fromkeys(item.evaluation for item in opinions)), _decide(
-        target, query_uses, query_aspects, a, opinions, fallback
-    )
+    revisions.finish()
+    # An open-vocabulary use may be a modifier in a longer question phrase,
+    # e.g. a request about "합주 연습" answered with an assessment of "합주용".
+    query_words = set()
+    for word in _WORD.finditer(q):
+        stem = _USE_WORD.fullmatch(word[0])
+        noun = stem[1] if stem else word[0]
+        query_words.add(lex.USE_ALIASES.get(noun, noun))
+    query_uses.update(item.use for item in opinions if item.use and item.use in query_words)
+    choices, passages = read_choices(_visible(q), visible, _clauses(visible))
+    if passages:
+        # These finite actions have their own object and conditional scope.
+        # Keep other opinions even when one off-topic directive is present.
+        ends = [span.end for span in passages]
+
+        def outside_choice(span):
+            i = bisect_left(ends, span.end)
+            return i == len(passages) or span.start < passages[i].start
+
+        opinions = [item for item in opinions if outside_choice(item.context)]
+        fallback = {reason: span for reason, span in fallback.items() if outside_choice(span)}
+    decision = _decide(target, query_uses, query_aspects, a, opinions, fallback, revisions)
+    if choices:
+        marker = revisions.withdrawal(target, query_uses, query_aspects)
+        choices = [item for item in choices if not marker or item.span.end > marker.end]
+        if choices:
+            # First align the requested scope, then distinguish full option names
+            # from shared heads. Equally applicable conflicting instructions do
+            # not support a directional verdict.
+            best = max((item.context, item.anchor) for item in choices)
+            selected = {item.label: item.span for item in choices if (item.context, item.anchor) == best}
+            if (decision.reason in {"direct_recommendation", "direct_rejection", "direct_support",
+                                    "direct_opposition", "behavioral_intent"}
+                    and decision.spans and decision.spans[0] not in passages):
+                summary = decision.spans[0]
+                if (summary.start >= max(span.end for span in selected.values())
+                        and (lex.CONCLUSION.search(visible[summary.start:summary.end])
+                             or re.search(r"(?:하지만|그러나|다만|그렇지만)\s*$",
+                                          visible[max(0, summary.start - 12):summary.start]))):
+                    return decision
+                selected.setdefault(decision.label, summary)
+            if len(selected) == 1:
+                label, span = next(iter(selected.items()))
+                return Decision(label, "direct_rejection" if label == "negative" else "direct_recommendation", (span,))
+            return Decision("neutral", "balanced_assessment", tuple(selected.values()))
+    fallback_verdict = reading.fallback
+    if fallback_verdict is not None and (not passages or outside_choice(fallback_verdict.span)) and (
+        (decision.label is None and not decision.spans)
+        or (fallback_verdict.reason == "suggested_options"
+            and decision.reason in {"factual_response", "procedural_response"})
+    ):
+        return Decision(fallback_verdict.label, fallback_verdict.reason, (fallback_verdict.span,))
+    return decision
 
 
-def interpret(query: str, answer: str) -> tuple[list[Evaluation], Decision]:
-    q, query_offsets = _working_text(query)
-    a, answer_offsets = _working_text(answer)
-    records, decision = _interpret(q, a)
-    if query_offsets is None and answer_offsets is None:
-        return records, decision
-
-    def restore(span):
-        if span is None:
-            return None
-        offsets = query_offsets if span.source == "query" else answer_offsets
-        return Span(span.source, offsets[span.start], offsets[span.end]) if offsets is not None else span
-
-    return (
-        [Evaluation(restore(r.target), restore(r.aspect), restore(r.evidence), r.sentiment) for r in records],
-        Decision(decision.label, decision.reason, tuple(restore(s) for s in decision.spans)),
-    )
+def interpret(query: str, answer: str) -> Decision:
+    q = _JAMO_SYLLABLE.sub(lambda m: normalize("NFC", m[0]), query.translate(_TRANSLATE))
+    a, offsets = _working_answer(answer)
+    decision = _interpret(q, a)
+    if offsets is None:
+        return decision
+    spans = tuple(Span("answer", offsets[s.start], offsets[s.end]) for s in decision.spans)
+    return replace(decision, spans=spans)

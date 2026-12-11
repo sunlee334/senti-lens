@@ -49,7 +49,28 @@
         {"row": 1728, "split": "test", "labels": [null, null]},
         {"row": 1743, "split": "test", "labels": ["neutral", "neutral"]},
         {"row": 1822, "split": "test", "labels": ["neutral", "neutral"]},
-        {"row": 1929, "split": "test", "labels": ["neutral", "positive"]}
+        {"row": 1929, "split": "test", "labels": ["neutral", "positive"]},
+        {"row": 1648, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 1655, "split": "blind", "labels": [null, null]},
+        {"row": 1665, "split": "blind", "labels": [null, null]},
+        {"row": 1690, "split": "blind", "labels": ["neutral", "positive"]},
+        {"row": 1701, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 1710, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 1782, "split": "blind", "labels": ["neutral", null]},
+        {"row": 1797, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 1829, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 1925, "split": "blind", "labels": [null, null]},
+        {"row": 1970, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 2005, "split": "blind", "labels": ["neutral", "neutral"]},
+        {"row": 1619, "split": "confirmation", "labels": ["positive", "neutral"]},
+        {"row": 1625, "split": "confirmation", "labels": ["positive", "neutral"]},
+        {"row": 1662, "split": "confirmation", "labels": ["neutral", "neutral"]},
+        {"row": 1719, "split": "confirmation", "labels": ["neutral", "neutral"]},
+        {"row": 1757, "split": "confirmation", "labels": ["neutral", "neutral"]},
+        {"row": 1790, "split": "confirmation", "labels": ["positive", "positive"]},
+        {"row": 1807, "split": "confirmation", "labels": ["neutral", "neutral"]},
+        {"row": 1840, "split": "confirmation", "labels": ["positive", "positive"]},
+        {"row": 1927, "split": "confirmation", "labels": ["positive", "positive"]}
       ]
     }
   }

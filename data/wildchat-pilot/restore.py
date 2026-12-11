@@ -85,20 +85,14 @@ def main():
             if not args.shard_dir:
                 path.unlink()
     payload = jsonl(found[r["group_id"]] for r in records)
-    checksum = manifest.get("corpus_sha256") or manifest["pilot_sha256"]
+    if "pilot_sha256" in manifest:
+        filename, checksum = "pilot.jsonl", manifest["pilot_sha256"]
+    else:
+        filename, checksum = "conversations.jsonl", manifest["corpus_sha256"]
     if hashlib.sha256(payload).hexdigest() != checksum:
         raise ValueError("Extracted corpus checksum mismatch")
     args.destination.mkdir(parents=True)
-    if "blind_round_1" not in manifest:
-        (args.destination / "conversations.jsonl").write_bytes(payload)
-        return
-    (args.destination / "pilot.jsonl").write_bytes(payload)
-    for reviewer in ("a", "b"):
-        def order(group):
-            return hashlib.sha256(f"{reviewer}/{group}".encode()).digest()
-
-        groups = sorted(manifest["blind_round_1"], key=order)
-        (args.destination / f"reviewer-{reviewer}.jsonl").write_bytes(jsonl(found[g] for g in groups))
+    (args.destination / filename).write_bytes(payload)
 
 
 if __name__ == "__main__":

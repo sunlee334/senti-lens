@@ -1,0 +1,11 @@
+mutation include deferred replies in classified count
+-   (labelled : Int) - deferred
++   (labelled : Int)
+
+mutation count deferred replies twice
+-   (labelled : Int) - deferred
++   (labelled : Int) - 2 * deferred
+
+mutation force one decision in an empty group
+-   (labelled : Int) - deferred
++   max 1 ((labelled : Int) - deferred)

@@ -1,8 +1,8 @@
 /-!
-Transcription of src/senti_lens/data.py:42-44, valid_bounds, called by validate_span at lines 72-87.
-Source checked during annotation-workflow hardening (unborn main). Callers supply integer code-point
-offsets and a nonnegative Python string length. Type checks, text extraction and learned
-predictions are outside this arithmetic model. Python integers have arbitrary precision.
+Models `valid_bounds` in src/senti_lens/data.py. Its caller `validate_span` checks
+integer offsets against the length of the original answer in Unicode code points.
+The proof covers arbitrary integer offsets and a nonnegative length. Python type
+checks, whitespace, and which passage supports the verdict are outside its scope.
 -/
 
 namespace SpanBounds

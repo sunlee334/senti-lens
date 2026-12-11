@@ -1,6 +1,6 @@
 # WildChat development sample
 
-This sample adds ten recorded user questions and GPT replies per language in English, Korean, Arabic, and Thai. Each row contains the first user turn and the immediately following assistant turn from a different conversation. The restored JSONL omits query and opinion labels to mark the rows as unreviewed. The sample supports model development and independent annotation. Its selection does not establish population frequencies or deployment accuracy.
+This sample adds ten recorded user questions and GPT replies per language in English, Korean, Arabic, and Thai. Each row contains the first user turn and the immediately following assistant turn from a different conversation. The restored JSONL omits verdict annotations to mark the rows as unreviewed. The sample supports model development and independent annotation. Its selection does not establish population frequencies or deployment accuracy.
 
 | Language | Pairs | Query length | Queries over 384 | Combined length | Pairs over 384 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -26,7 +26,19 @@ uv run data/wildchat-pilot/restore.py data/wildchat-expansion/local \
   --manifest data/wildchat-expansion/manifest.json
 ```
 
-If you already have the upstream Parquet files, add `--shard-dir PATH`. For the model's extraction counts and full-input comparison on these 40 replies and the initial 80, see the pilot report. [Long-input observations](../wildchat-pilot/README.md#long-input-observations)
+If you already have the upstream Parquet files, add `--shard-dir PATH`.
+
+## Blind Korean verdicts
+
+All ten Korean replies received a separate whole-answer verdict before running the v4 evaluation. Two independent Codex annotation passes agreed on nine replies. For `wildchat-bd6c4adafd095b368eb7f44449793060` the first pass returned neutral and the second positive. The evaluation uses the first pass as frozen, with three positive, six neutral and one unresolved reply. This sample contains no reference negatives. [Frozen reference verdicts](verdict-reviews-ko.json)
+
+```bash
+mkdir -p artifacts
+python data/wildchat-pilot/prepare_verdict_reviews.py \
+  --annotations data/wildchat-expansion/verdict-reviews-ko.json \
+  data/wildchat-expansion/local/conversations.jsonl > artifacts/verdict-wildchat-expansion-ko.jsonl
+senti-lens evaluate artifacts/verdict-wildchat-expansion-ko.jsonl --long-input
+```
 
 ## Attribution and terms
 

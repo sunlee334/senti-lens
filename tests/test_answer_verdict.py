@@ -146,11 +146,9 @@ def test_punctuation_free_answer_retains_context_and_negation_across_length_boun
 def test_decimal_and_decomposed_hangul_source_coordinates():
     from unicodedata import normalize
     answer = "🪴 " + normalize("NFD", "달빛은 권하지 않습니다") + "."
-    record = Analyzer().analyze("달빛은 어떤가요?", answer, include_spans=True, include_answer_verdict=True)
-    opinion = record["answer_evaluations"][0]
-    assert opinion["target"] == normalize("NFD", "달빛")
-    span = record["answer_verdict"]["evidence_spans"][0]
-    assert record["answer_verdict"]["label"] == "negative"
+    verdict = Analyzer().predict_answer_verdict(normalize("NFD", "달빛은 어떤가요?"), answer)
+    span, = verdict["evidence_spans"]
+    assert verdict["label"] == "negative"
     assert span["text"] == answer[span["start"]:span["end"]]
     assert normalize("NFD", "권하지 않습니다") in span["text"]
     weight = Analyzer().predict_answer_verdict("무게가 얼마인가요?", "제품의 무게는 1.4kg입니다.")
@@ -183,16 +181,6 @@ def test_separate_paragraph_does_not_inherit_an_alternative_as_its_subject():
     answer = "B를 추천합니다.\n\n제 결론은 권하지 않는다는 것입니다."
     result = Analyzer().predict_answer_verdict("A는 어떤가요?", answer)
     assert result["label"] == "negative"
-
-
-@pytest.mark.parametrize("query,label", [
-    ("I hate delays. Can you help?", "negative"),
-    ("이 조명은 좋은가요?", "neutral"),
-    ("배송이 너무 느려서 실망했어요.", "negative"),
-    ("이 제품이 마음에 듭니다. 배송은 언제인가요?", "positive"),
-])
-def test_question_writer_sentiment(query, label):
-    assert Analyzer().analyze(query)["query_sentiment"] == label
 
 
 @pytest.mark.parametrize("query,label,evidence", [
@@ -232,12 +220,11 @@ def test_conclusion_applies_to_same_target_and_use(query, answer, label):
     ("이 모델은 추천을 못 하겠습니다.", "negative"),
     ("이 모델은 추천을 안 하는 것은 아닙니다.", "positive"),
 ])
-def test_nominalized_negation_includes_verb_in_record(answer, label):
-    result = Analyzer().analyze("이 모델은 어떤가요?", answer, include_answer_verdict=True)
-    assert result["answer_verdict"]["label"] == label
-    record, = result["answer_evaluations"]
-    assert record["sentiment"] == label
-    assert record["evidence"].endswith(answer.rstrip(".").split()[-1])
+def test_nominalized_negation_includes_verb_in_verdict_evidence(answer, label):
+    result = Analyzer().predict_answer_verdict("이 모델은 어떤가요?", answer)
+    assert result["label"] == label
+    span, = result["evidence_spans"]
+    assert span["text"].endswith(answer.rstrip(".").split()[-1])
 
 
 @pytest.mark.parametrize("answer", [
@@ -245,9 +232,9 @@ def test_nominalized_negation_includes_verb_in_record(answer, label):
     "A를 추천할 수 있을지는 판단하기 어렵습니다.", "A의 추천 여부는 아직 모르겠습니다.",
 ])
 def test_uncertain_embedded_judgment(answer):
-    result = Analyzer().analyze("A는 어떤가요?", answer, include_answer_verdict=True)
-    assert result["answer_verdict"]["status"] == "needs_review"
-    assert result["answer_evaluations"] == []
+    result = Analyzer().predict_answer_verdict("A는 어떤가요?", answer)
+    assert result["status"] == "needs_review"
+    assert result["label"] is None
 
 
 @pytest.mark.parametrize("answer,label", [
@@ -268,10 +255,10 @@ def test_uncertainty_leaves_independent_stance_intact(answer, label):
     ("일부 후기는 A를 추천한다고 하지만 저는 권하지 않습니다.", "negative"),
 ])
 def test_author_must_endorse_quoted_judgment(answer, label):
-    result = Analyzer().analyze("A는 어떤가요?", answer, include_answer_verdict=True)
-    assert result["answer_verdict"]["label"] == label
-    if label != "positive":
-        assert all(item["sentiment"] != "positive" for item in result["answer_evaluations"])
+    result = Analyzer().predict_answer_verdict("A는 어떤가요?", answer)
+    assert result["label"] == label
+    if label is None:
+        assert result["status"] == "needs_review"
 
 
 @pytest.mark.parametrize("answer", [
@@ -302,18 +289,17 @@ def test_postposed_condition_names_a_different_target():
     ("추천합니다. 감사합니다.", "positive"),
 ])
 def test_polite_reply_closing_is_not_a_product_opinion(answer, label):
-    result = Analyzer().analyze("이 모델은 어떤가요?", answer, include_answer_verdict=True)
-    assert result["answer_verdict"]["label"] == label
-    assert all("감사" not in op["evidence"] and "고맙" not in op["evidence"] for op in result["answer_evaluations"])
+    result = Analyzer().predict_answer_verdict("이 모델은 어떤가요?", answer)
+    assert result["label"] == label
+    assert all("감사" not in span["text"] and "고맙" not in span["text"] for span in result["evidence_spans"])
 
 
 def test_favorable_attribute_in_a_trailing_condition_is_still_a_condition():
     answer = "A를 추천합니다. 단, 가격이 저렴한 경우에만요."
-    result = Analyzer().analyze("A는 어떤가요?", answer, include_answer_verdict=True)
-    span, = result["answer_verdict"]["evidence_spans"]
-    assert result["answer_verdict"]["label"] == "positive"
+    result = Analyzer().predict_answer_verdict("A는 어떤가요?", answer)
+    span, = result["evidence_spans"]
+    assert result["label"] == "positive"
     assert "가격이 저렴한 경우에만" in answer[span["start"]:span["end"]]
-    assert len(result["answer_evaluations"]) == 1
 
 
 def test_postposed_condition_does_not_cross_a_paragraph():
@@ -324,8 +310,72 @@ def test_postposed_condition_does_not_cross_a_paragraph():
 
 
 def test_reader_thanks_does_not_hide_a_target_specific_opinion():
-    result = Analyzer().analyze("이 장비는 어때요?", "추천하지 않습니다. 읽어 주셔서 감사합니다🙏",
-                                include_answer_verdict=True)
-    assert result["answer_verdict"]["label"] == "negative"
-    assert [record["sentiment"] for record in result["answer_evaluations"]] == ["negative"]
-    assert Analyzer().analyze("정말 감사합니다!")["query_sentiment"] == "positive"
+    result = Analyzer().predict_answer_verdict("이 장비는 어때요?", "추천하지 않습니다. 읽어 주셔서 감사합니다🙏")
+    assert result["label"] == "negative"
+    assert [s["text"] for s in result["evidence_spans"]] == ["추천하지 않습니다"]
+
+
+@pytest.mark.parametrize("query,answer,label,phrase", [
+    ("이 영화는 어때?", "보는 내내 슬프고 마음이 무거웠어요. 꼭 추천합니다.", "positive", "꼭 추천합니다"),
+    ("주 4일제 도입에 대해 어떻게 생각해?", "저는 주 4일제 도입에 찬성합니다.", "positive", "찬성합니다"),
+    ("주 4일제 도입에 대해 어떻게 생각해?", "주 4일제는 일주일에 나흘 근무하는 제도입니다.", "neutral", "제도입니다"),
+    ("주 4일제 도입에 대해 어떻게 생각해?", "저는 주 4일제 도입에 반대합니다.", "negative", "반대합니다"),
+    ("기본소득에 대해 어떻게 생각해?", "기본소득에 찬성하지만 정년연장에 반대합니다.", "positive", "기본소득에 찬성"),
+    ("정년연장에 대해 어떻게 생각해?", "기본소득에 찬성하지만 정년연장에 반대합니다.", "negative", "정년연장에 반대"),
+    ("이 제품은 어떤가요?", "무게는 200g입니다.", "neutral", "200g"),
+])
+def test_whole_answer_assesses_the_requested_subject(query, answer, label, phrase):
+    verdict = Analyzer().predict_answer_verdict(query, answer)
+    assert verdict["label"] == label
+    assert any(phrase in span["text"] for span in verdict["evidence_spans"])
+    for span in verdict["evidence_spans"]:
+        assert answer[span["start"]:span["end"]] == span["text"]
+
+
+@pytest.mark.parametrize("answer", [
+    "주 4일제", "주 4일제 반대 의견을 검토 중입니다.", "저는 아직 찬성하지 않습니다.",
+    "저는 반대하지 않습니다.", "저는 찬성하지 못합니다.", "아직 반대하기 어렵습니다.",
+    "주민들은 주 4일제 도입에 찬성합니다.",
+    "친구가 “반대합니다”라고 했습니다.", "찬성할지는 잘 모르겠습니다.",
+    "찬성합니다라는 문구를 입력해 보세요.",
+])
+def test_policy_topic_and_reported_stance_do_not_supply_an_author_stance(answer):
+    verdict = Analyzer().predict_answer_verdict("주 4일제 도입에 대해 어떻게 생각해?", answer)
+    assert verdict["label"] not in ("positive", "negative")
+    if answer.startswith("주 4일제"):
+        assert verdict["status"] == "needs_review"
+
+
+@pytest.mark.parametrize("query,answer,label", [
+    ("이 영화는 어때?", "보는 내내 슬프고 마음이 무거웠어요. 꼭 추천하지 않습니다.", "negative"),
+    ("A는 어때?", "보는 내내 마음이 무거웠어요. 대신 B를 추천합니다.", None),
+    ("A는 어때?", "처음에는 A를 추천했지만, 결론적으로 A는 별로입니다.", "negative"),
+    ("A는 어때?", "처음에는 A를 추천하지 않았지만, 결론적으로 A는 훌륭합니다.", "positive"),
+    ("A는 어때?", "A를 추천합니다. 결론적으로 B는 별로입니다.", "positive"),
+    ("A는 어때?", "A를 추천합니다. 결론적으로 A의 가격은 비쌉니다.", "positive"),
+    ("A는 독서용으로 어때?", "A는 독서용으로 추천합니다. 결론적으로 A는 야외용으로 별로입니다.", "positive"),
+])
+def test_final_assessment_applies_to_the_question_subject(query, answer, label):
+    assert Analyzer().predict_answer_verdict(query, answer)["label"] == label
+
+
+@pytest.mark.parametrize("answer,label", [
+    ("저는 중립입니다.", "neutral"),
+    ("이 영화에 대해서는 중립적인 입장입니다.", "neutral"),
+    ("제 입장은 긍정적입니다.", "positive"),
+    ("제 평가는 긍정적입니다.", "positive"),
+    ("이 영화는 전반적으로 부정적입니다.", "negative"),
+    ("저는 이 영화를 부정적으로 평가합니다.", "negative"),
+    ("이 영화를 긍정적으로 평가합니다.", "positive"),
+    ("전반적으로 부정적입니다.", "negative"),
+    ("평론가들은 이 영화를 긍정적으로 평가합니다.", None),
+    ("중립적인 입장인지 말씀해 주세요.", None),
+    ("관객들은 중립적인 입장입니다.", None),
+])
+def test_author_explicit_overall_assessment(answer, label):
+    assert Analyzer().predict_answer_verdict("이 영화는 어때?", answer)["label"] == label
+
+
+def test_quantity_with_a_possessive_particle_is_still_a_factual_reply():
+    verdict = Analyzer().predict_answer_verdict("상자의 구성은?", "상자에는 5개의 칸이 있습니다.")
+    assert verdict["label"] == "neutral"
