@@ -20,7 +20,7 @@ The two v4 splits use the remaining 21 eligible single-turn Korean questions in 
 
 ## Restore the data
 
-Install SentiLens and run the commands from the repository root. Download the two pinned upstream files or place existing copies at the same paths. The preparation script verifies both checksums, checks for duplicate normalized questions, and writes the five JSONL files to a new output directory. Reuse that directory on subsequent runs. To include the v4 splits in an older restoration, select a new destination directory. [Installation](../../README.md#installation)
+Run `python -m pip install .` and the following commands from the repository root. Download the two pinned upstream files or place existing copies at the same paths. The preparation script verifies both checksums, checks for duplicate normalized questions, and writes the five JSONL files to a new output directory. Reuse that directory on subsequent runs. To include the v4 splits in an older restoration, select a new destination directory.
 
 ```bash
 mkdir -p artifacts/helpsteer3-verdict-source
@@ -42,7 +42,7 @@ senti-lens evaluate artifacts/helpsteer3-verdict-reviewed/blind.jsonl --long-inp
 senti-lens evaluate artifacts/helpsteer3-verdict-reviewed/confirmation.jsonl --long-input
 ```
 
-The original test split has 16 replies to eight questions. Two replies have a `needs_review` status and 14 have sentiment labels. There are no reference negatives, so three-class Macro F1 is undefined. Compare `classified` and `gold_classified` when interpreting query-group errors. The verdict annotations come from one Codex review pass. [Metric definitions](../../README.md#read-an-evaluation-report)
+The original test split has 16 replies to eight questions. Two replies have a `needs_review` status and 14 have sentiment labels. There are no reference negatives, so three-class Macro F1 is undefined. Compare `classified` and `gold_classified` when interpreting query-group errors. The verdict annotations come from one Codex review pass. [Verdict evaluation and metric definitions](../../docs/answer-verdict-reliability.md)
 
 ## Attribution and terms
 

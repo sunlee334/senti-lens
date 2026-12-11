@@ -37,7 +37,7 @@ Evaluate the installed rules directly on the restored and annotated replies.
 senti-lens evaluate artifacts/verdict-wildchat-ko.jsonl --long-input > artifacts/verdict-wildchat-report.json
 ```
 
-The 25 replies have 23 reference sentiment labels and two reference review statuses. Each question has one reply. This sample does not measure variation across replies to the same question. [Metric definitions](../../README.md#read-an-evaluation-report) · [Historical v2 and v3 results](https://github.com/sunlee334/senti-lens/blob/47e7d5e2021e0c35a8772c7c18d42b962adab4c1/data/wildchat-pilot/README.md)
+The 25 replies have 23 reference sentiment labels and two reference review statuses. Each question has one reply. This sample does not measure variation across replies to the same question. [Verdict evaluation and metric definitions](../../docs/answer-verdict-reliability.md) · [Historical v2 and v3 results](https://github.com/sunlee334/senti-lens/blob/47e7d5e2021e0c35a8772c7c18d42b962adab4c1/data/wildchat-pilot/README.md)
 
 ## Pilot selection
 
