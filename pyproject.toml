@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "senti-lens"
-version = "0.4.0"
+version = "0.5.0"
 description = "Classify an LLM reply's overall stance toward the question target using deterministic linguistic rules."
 readme = "README.md"
 requires-python = ">=3.10"

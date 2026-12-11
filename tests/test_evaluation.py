@@ -41,6 +41,7 @@ def test_scores_only_reviewed_replies_to_the_same_question():
     report = evaluate(Analyzer(), [positive, negative, query_only])
     assert set(report) == {"answer_verdict"}
     scores = report["answer_verdict"]
+    assert "supported" not in scores
     assert scores["total_observations"] == 3
     assert scores["reviewed_observations"] == 2
     for label in ("positive", "negative"):

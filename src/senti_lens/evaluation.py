@@ -167,7 +167,7 @@ def evaluate(analyzer: Analyzer, examples: Iterable[Example], *, long_input: boo
                    for ratio in group["label_proportions"].values() if ratio["difference_pp"] is not None]
     return {
         "answer_verdict": {
-            "supported": True, "model_version": ALGORITHM_VERSION, **total.report(),
+            "model_version": ALGORITHM_VERSION, **total.report(),
             "group_mae_pp": _ratio(sum(differences), len(differences)),
             "groups_with_ratios": len(differences) // len(LABELS),
             "groups": group_reports,

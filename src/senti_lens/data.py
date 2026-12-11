@@ -1,6 +1,5 @@
 """Read UTF-8 JSONL annotations with source-local Unicode character offsets."""
 
-import hashlib
 import json
 import unicodedata
 from collections.abc import Iterable
@@ -38,10 +37,6 @@ class Example:
 
 def normalized_text(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
-
-
-def query_fingerprint(query: str) -> str:
-    return hashlib.sha256(normalized_text(query).encode("utf-8")).hexdigest()
 
 
 def valid_bounds(start: int, end: int, length: int) -> bool:

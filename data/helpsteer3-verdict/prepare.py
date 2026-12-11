@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from senti_lens.data import normalize_inputs, query_fingerprint
+from senti_lens.data import normalize_inputs, normalized_text
 
 
 def main():
@@ -40,7 +40,7 @@ def main():
                 if row["language"] != "korean" or len(context) != 1 or context[0]["role"] != "user":
                     parser.error(f"Unexpected source context at {filename} row {index}")
                 query = context[0]["content"]
-                fingerprint = query_fingerprint(query)
+                fingerprint = hashlib.sha256(normalized_text(query).encode("utf-8")).hexdigest()
                 if fingerprint in queries:
                     parser.error(f"Duplicate normalized question at {filename} row {index}")
                 queries.add(fingerprint)
