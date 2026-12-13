@@ -7,8 +7,8 @@ from dataclasses import asdict
 from .data import normalize_inputs
 from .rules import interpret
 
-ALGORITHM_VERSION = "sentilens-rules-v4"
-DEFAULT_MAX_CHARS = 384
+ALGORITHM_VERSION = "sentilens-rules-v8"
+DEFAULT_MAX_CHARS = 4096
 
 
 class Analyzer:

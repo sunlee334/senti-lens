@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 LABELS = ("negative", "neutral", "positive")
-LANGUAGES = ("en", "ko", "ar", "th", "mixed")
+LANGUAGES = ("en", "ko", "th", "ar", "ja", "zh", "de", "mixed")
 
 
 @dataclass(frozen=True)
@@ -15,6 +15,13 @@ class Span:
     source: str
     start: int
     end: int
+
+
+@dataclass(frozen=True)
+class Decision:
+    label: str | None
+    reason: str
+    spans: tuple[Span, ...]
 
 
 @dataclass(frozen=True)

@@ -39,7 +39,7 @@ def _classification(pairs: Counter) -> dict:
     macro_f1 = None
     if all(row["gold"] for row in labels.values()):
         macro_f1 = sum(row["f1"] for row in labels.values()) / len(LABELS)
-    return {"examples": sum(pairs.values()), "macro_f1": macro_f1, "labels": labels}
+    return {"macro_f1": macro_f1, "labels": labels}
 
 
 @dataclass
@@ -88,7 +88,8 @@ class _VerdictScores:
             return
         gold = row.answer_verdict
         self.reviewed_answers += row.answer is not None
-        self.pairs[gold.label, prediction["label"]] += 1
+        if gold.label is not None:
+            self.pairs[gold.label, prediction["label"]] += 1
         self.statuses[prediction["status"]] += 1
         self.gold_statuses[gold.status] += 1
         self.classified_on_review += gold.status == "needs_review" and prediction["status"] == "classified"
@@ -114,7 +115,7 @@ class _VerdictScores:
         decided = gold_classified - deferred
         proportions = {}
         for label, counts in labels["labels"].items():
-            predicted = _ratio(counts["predicted"], classified)
+            predicted = _ratio(counts["predicted"], decided)
             gold = _ratio(counts["gold"], gold_classified)
             proportions[label] = {
                 "predicted_ratio": predicted, "gold_ratio": gold,
@@ -126,7 +127,7 @@ class _VerdictScores:
         }
         return {
             "total_observations": self.observations, "total_answers": self.answers,
-            "reviewed_observations": labels["examples"], "reviewed_answers": self.reviewed_answers,
+            "reviewed_observations": self.gold_statuses.total(), "reviewed_answers": self.reviewed_answers,
             "classified": classified, "gold_classified": gold_classified,
             "decision_quality": {
                 "labelled": gold_classified, "decided": decided, "correct": correct,
