@@ -81,17 +81,3 @@ In Thai, a polite ending can mark the end of a decision before the next fact or 
 ### Reliability limits
 
 Rules cover selected constructions in each language. Unfamiliar verbs, implied conditions, shifts in speaker and several competing choices can produce missed or incorrect decisions. A verdict applies only to the requested action, use and time. Review the evidence before relying on an automatic decision.
-
-## Evaluate your own replies
-
-To compare predictions with your own labels, save one JSON object per line in a UTF-8 file such as `reviews.jsonl`. Give replies to the same question the same `group_id`. Use `ko`, `en`, `th`, `ar`, `ja`, `zh`, `de`, or `mixed` for language metadata. Evaluation groups the results by answer language. Inference reads the text itself.
-
-```jsonl
-{"group_id":"film-1","query_language":"en","answer_language":"en","query":"What do you think of this film?","answer":"I recommend it.","answer_verdict":{"status":"classified","label":"positive"}}
-```
-
-```bash
-senti-lens evaluate reviews.jsonl --long-input
-```
-
-Read `answer_verdict.decision_quality` for coverage, accuracy across all reference-labelled replies, and accuracy among automatic decisions. Class precision, recall and macro-F1 use replies with a reference label. When a reviewer leaves a reply unresolved and the analyzer assigns a label, `classified_on_review` counts it separately.
