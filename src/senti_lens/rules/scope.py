@@ -115,7 +115,7 @@ _FEATURE = r"([^,，、،.;!?。؟\n]{1,96}?)"
 _END = r"(?=$|[,，、،]|\s+(?:then|please|don['’]t|do|buy|choose|avoid|you|i)\b)"
 _EN = rf"(?:really\s+)?(?:need|require|must\s+have)\s+{_FEATURE}"
 _EN_REQUIRED = rf"{_FEATURE}\s+is\s+(?:essential|required|necessary|a\s+must)"
-_KO = rf"{_FEATURE}(?:이|가|은|는|을|를)?\s*(?:꼭|반드시)?\s*(?:필요|필수)"
+_KO = rf"{_FEATURE}(?:이|가|은|는|을|를|(?<=[A-Za-z0-9])도)?\s*(?:꼭|반드시)?\s*(?:필요|필수)"
 _JA = rf"{_FEATURE}(?:が|は)(?:どうしても)?(?:必須|必要)"
 _ZH = rf"(?:必[须須](?:要有|要|有)?|需要(?:有)?){_FEATURE}"
 _DE = rf"(?:eine?[srmn]?\s+)?{_FEATURE}"
@@ -136,32 +136,71 @@ _REQUIREMENTS = tuple((lex.pattern(when), lex.pattern(given)) for when, given in
 ))
 _TERMS = lex.pattern(r"기능|機能|功能|^(?:a|an|the)\s+|\s+")
 _SEPARATOR = " \t,，、،:"
+_ALL_OF = lex.pattern(r"\s+(?:and|und|و|및)\s+|(?:와|과)\s+|และ|および|と|[和与與]")
+_ANY_OF = lex.pattern(r"\s+(?:or|oder|أو|또는)\s+|혹은|หรือ|または|あるいは|或[者]?")
+_PREMISE_BREAK = re.compile(r"[,.!。;，、،؛\n]+|(?<!\s)\s+(?=ควร)|(?<=[?؟？])")
+_DENIED = tuple(map(lex.pattern, (
+    rf"(?:i|we)\s+(?:do\s+not|don['’]t)\s+(?:need|require)\s+{_FEATURE}",
+    rf"(?:저는\s*|나는\s*)?{_KO}(?:하지\s*않|가?\s*없)(?:습니다|아요|어요|다)",
+    rf"{_JA}(?:では|じゃ)ありません",
+    rf"我?不需要{_FEATURE}",
+    rf"(?:ฉัน|ผม|เรา)?ไม่ต้องการ{_FEATURE}",
+    rf"(?:أنا\s+)?لا\s+[أان]حتاج\s+(?:إلى\s+)?{_FEATURE}",
+    rf"(?:ich|wir)\s+(?:brauche[n]?|benötige[n]?)\s+kein[enrs]*\s+{_FEATURE}",
+)))
 
 
-def _requirements(query: str) -> set[str]:
-    supplied = set()
-    for clause in re.split(r"[,.!。;，、،؛\n]+|(?<!\s)\s+(?=ควร)|(?<=[?؟？])", query):
-        if _NEGATION.search(clause) or _QUESTION.search(clause):
+def _term(text: str) -> str:
+    return _TERMS.sub("", text.strip()).casefold()
+
+
+def _split_requirements_from_question(query: str) -> tuple[dict[str, bool | None], str]:
+    supplied = {}
+    question = []
+    for left, right, ending in _parts(query, _PREMISE_BREAK):
+        clause = query[left:right].strip()
+        denied = given = None
+        if clause and not _QUESTION.search(clause) and not _ANY_OF.search(clause):
+            denied = next((m for form in _DENIED if (m := form.fullmatch(clause))), None)
+            if not denied and not _NEGATION.search(clause):
+                given = next((m for _, form in _REQUIREMENTS if (m := form.fullmatch(clause))), None)
+        if given:
+            terms = _ALL_OF.split(given[1])
+        elif denied and not _ALL_OF.search(denied[1]):
+            terms = [denied[1]]
+        else:
+            question.append(query[left:right] + ending)
             continue
-        for _, given in _REQUIREMENTS:
-            if match := given.fullmatch(clause.strip()):
-                supplied.add(_TERMS.sub("", match[1]).casefold())
-    return supplied - {""}
+        for term in terms:
+            key = _term(term)
+            if key:
+                value = denied is None
+                supplied[key] = value if supplied.get(key, value) == value else None
+    return supplied, "".join(question).strip() or query
 
 
-def _advice(supplied: set[str], text: str) -> str:
-    """Keep the main clause only when the question establishes the premise."""
-    if not supplied:
-        return ""
+def _premise(supplied: dict[str, bool | None], feature: str) -> bool | None:
+    any_of = _ANY_OF.search(feature)
+    if any_of and _ALL_OF.search(feature):
+        return None
+    parts = (_ANY_OF if any_of else _ALL_OF).split(feature)
+    values = {supplied.get(_term(part)) for part in parts}
+    decisive = bool(any_of)
+    if decisive in values:
+        return decisive
+    return None if None in values else not decisive
+
+
+def _advice(supplied: dict[str, bool | None], text: str) -> tuple[str, bool | None]:
     for when, _ in _REQUIREMENTS:
         if match := when.search(text):
             before = text[:match.start()].strip(_SEPARATOR)
             after = text[match.end():].strip(_SEPARATOR)
             if (before and after) or _NEGATION.search(match[0]):
-                return ""
-            if _TERMS.sub("", match[1]).casefold() in supplied:
-                return after or before
-    return ""
+                break
+            applies = _premise(supplied, match[1])
+            return (after or before) if applies else "", applies
+    return "", None
 
 
 def scoped_verdict(query: str, answer: str, visible: Callable[[str], str],
@@ -176,21 +215,26 @@ def scoped_verdict(query: str, answer: str, visible: Callable[[str], str],
     proposal = _selection(q.rstrip("?？؟ "))
     if proposal and proposal.task != "which" and not _PROPOSAL.search(q):
         proposal = None
-    supplied = _requirements(q)
+    supplied, question = _split_requirements_from_question(q)
     labels: dict[str, Span] = {}
     passages = []
-    previous_condition = unresolved = False
+    otherwise = None
+    unresolved = False
     for left, right, ending in _parts(masked, _BREAK):
         text = masked[left:right].strip()
         if not text:
             continue
-        alternative = previous_condition and _OTHERWISE.match(text)
-        previous_condition = False
-        if alternative:
-            # An unknown premise does not make its opposite true.
-            passages.append((Span("answer", left, right), ""))
+        if otherwise is not None and (alternative := _OTHERWISE.match(text)):
+            advice = text[alternative.end():].strip(_SEPARATOR)
+            if not otherwise or _QUESTION.search(ending) or _WHEN.search(advice):
+                advice = ""
+            passages.append((Span("answer", left, right), advice))
+            otherwise = None
             continue
+        otherwise = None
         conditional = _WHEN.search(text)
+        if conditional and lex.PENDING_RECOMMENDATION.search(text):
+            continue
         if not conditional and not (proposal and _TASK.search(text) and _ACTION.search(text)):
             continue
         profile = _language(text, q)
@@ -212,8 +256,8 @@ def scoped_verdict(query: str, answer: str, visible: Callable[[str], str],
         advice = ""
         if not (reported or uncertain or _QUESTION.search(ending)):
             if conditional:
-                advice = _advice(supplied, text)
-                previous_condition = True
+                advice, applies = _advice(supplied, text)
+                otherwise = applies is False
                 unresolved |= not advice
             elif label := _restricted(proposal, text):
                 labels.setdefault(label, span)
@@ -229,7 +273,7 @@ def scoped_verdict(query: str, answer: str, visible: Callable[[str], str],
             start = masked.index(advice, span.start, span.end)
             remainder[start:start + len(advice)] = answer[start:start + len(advice)]
             premise_spans_by_advice_start[start] = span
-    decision = read(query, "".join(remainder))
+    decision = read(question if supplied else query, "".join(remainder))
     if unresolved and not labels and decision.reason in {"author_assessment", "factual_response"}:
         return Decision(None, "insufficient_context", ())
     if decision.label in {"positive", "negative"} or not labels:

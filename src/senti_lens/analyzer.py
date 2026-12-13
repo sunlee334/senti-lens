@@ -7,7 +7,7 @@ from dataclasses import asdict
 from .data import normalize_inputs
 from .rules import interpret
 
-ALGORITHM_VERSION = "sentilens-rules-v8"
+ALGORITHM_VERSION = "sentilens-rules-v9"
 DEFAULT_MAX_CHARS = 4096
 
 

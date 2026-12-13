@@ -6,8 +6,9 @@ import re
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from ..data import Span
+from ..data import Decision, Span
 from . import lexicon as lex
+from .multilingual import _QUESTION, _SENTENCE_END, _ids, _parts
 
 
 class Purpose(Enum):
@@ -37,7 +38,7 @@ _WRITE = re.compile(
 )
 _ARTIFACT = re.compile(
     r"문구|문안|문장|대사|표어|슬로건|카피|인사말|안내문|안내장|소개(?:글|말)|이름|제목|대본|편지|메일|"
-    r"목차|계획서|메시지|메세지|소설|동화|이야기|노래|역할극|후기|리뷰|광고|그림|(?<![가-힣])(?:글|시)(?:[을를로]|\s)"
+    r"목차|계획서|메시지|메세지|시나리오|키워드\s*목록|소설|동화|이야기|노래|역할극|후기|리뷰|광고|그림|(?<![가-힣])(?:글|시)(?:[을를로]|\s)"
 )
 _TRANSFORM = re.compile(
     r"(?:높임말|존댓말|반말|간접\s*화법)(?:로|로는)\s*(?:고쳐|바꿔|옮겨|다시\s*써)|"
@@ -104,6 +105,58 @@ def _purpose(query: str) -> Purpose:
     if _JUDGMENT.search(query):
         return Purpose.ASSESS
     return Purpose.INFORM if _INFORMATION.search(query) else Purpose.ASSESS
+
+
+_VOTE_QUESTION = lex.pattern(r"""
+    (?:통과|가결|부결|승인|채택)(?:됐|되었|된\s*건|됐는지)|(?:투표|표결|개표)(?:\s*결과|에서.{0,28}어떻게\s*(?:됐|되었))
+    |\b(?:did|was|were|has|have)\b.{0,100}\b(?:pass(?:ed)?|approv(?:e|ed)|reject(?:ed)?|adopt(?:ed)?|carried)\b
+    |\bhow\s+did\b.{0,80}\b(?:vote|ballot|referendum)\b
+    |\b(?:who|what|which)\b.{0,40}\bwon\s+(?:the\s+)?(?:vote|ballot|election)\b
+    |نتيجة\s+التصويت|ผล(?:การ)?(?:ลงมติ|โหวต)|ผ่านการลงมติ|هل\s+(?:تمت?\s+(?:الموافقة|المصادقة|رفض)|وافق|رفض)
+    |(?:可決|否決|承認)され(?:た|ました)|(?:案|議題)はどうなった|(?:採決|投票)(?:(?:の)?結果|で.{0,36}決まりましたか)
+    |(?:通[过過]|否[决決]|[获獲]批)了[吗嗎]|(?:表[决決]|投票).{0,36}[结結]果
+    |\bwie\s+ging\b.{0,40}\b(?:Abstimmung|Wahl)\b|\bwurde\b.{0,90}\b(?:angenommen|abgelehnt|genehmigt)\b
+""")
+_VOTE_RESULT = lex.pattern(r"""
+    (?:부결|가결|통과|채택|승인|기각)(?:됐|되었)(?:습니다|어요|다)
+    |^(?:(?:yes|no),?\s+)?(?:it|they|the\s+(?:motion|plan|proposal|bill|committee|council|board))\s+
+        (?:(?:was|were|has\s+been|has)\s+)?(?:passed|failed|approved|rejected|adopted|carried)\b
+    |\bwon\s+(?:with|by)\s+\d+\s+votes?\b
+    |(?:ลงมติ|มติ)(?:ให้|ไม่)?ผ่าน|(?:ลงมติ|ชนะ).{0,48}คะแนน\s*[0-9๐-๙]|(?:ถูก|ได้รับการ)(?:ปฏิเสธ|อนุมัติ)
+    |^(?:تمت?\s+(?:الموافقة|المصادقة|رفض)|وافق|رفض|أقر)\s+
+    |(?:可決|否決|承認)され(?:ました|た)|\d+票.{0,48}に決まりました|(?:通[过過]|否[决決]|[获獲]批)了
+    |\bwurde\b.{0,90}\b(?:angenommen|abgelehnt|genehmigt)\b
+    |\blehnte[n]?\b.{0,64}\bmit\s+\d+\s+zu\s+\d+\s+Stimmen\s+ab\b
+""")
+_DELIVERY_QUESTION = lex.pattern(r"배송.{0,28}언제|언제.{0,28}(?:도착|배송)|\bwhen\b.{0,70}\b(?:arrive|delivered)\b")
+_DELIVERY_RESULT = lex.pattern(r"""
+    (?:도착|배송)(?:(?:합|됩|할\s*예정입)니다|(?:했|됐)습니다)
+    |\b(?:was\s+delivered|arrived|will\s+arrive)\b
+""")
+_PROPOSAL_NAME = lex.pattern(r"(?<![가-힣])[가-힣]{1,30}안(?=은|이|을|\s)|\b(?:motion|proposal|plan|bill|budget)\b")
+
+
+def reported_result(query: str, visible: str) -> Decision | None:
+    if _VOTE_QUESTION.search(query):
+        result = _VOTE_RESULT
+    elif _DELIVERY_QUESTION.search(query):
+        result = _DELIVERY_RESULT
+    else:
+        return None
+    if _purpose(query) is Purpose.GENERATE:
+        return None
+    identifiers = set(_ids(query))
+    subjects = {m[0].casefold() for m in _PROPOSAL_NAME.finditer(query)}
+    for start, stop, ending in _parts(visible, _SENTENCE_END):
+        text = visible[start:stop].strip()
+        if (_QUESTION.search(ending) or not result.search(text) or lex.UNKNOWN.search(text)
+                or lex.CONDITION.search(text) or set(_ids(text)) - identifiers):
+            continue
+        if subjects and any(m[0].casefold() not in subjects for m in _PROPOSAL_NAME.finditer(text)):
+            continue
+        left = visible.index(text, start, stop)
+        return Decision("neutral", "factual_response", (Span("answer", left, left + len(text)),))
+    return None
 
 
 _EXPLICIT_APPRAISAL = re.compile(

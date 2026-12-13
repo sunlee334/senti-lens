@@ -242,11 +242,46 @@ UNKNOWN = pattern(r"""(?:어떤|어느|무슨)\s*(?:모델|제품|기기|기종|
     |(?:that|it|this)\s+hinges\s+on|(?:still|remains?)\s+an\s+open\s+question
     |(?:i|we)(?:\s+have\s+not|\s+haven['’]t)\s+(?:yet\s+)?(?:decided|made\s+up\s+(?:my|our)\s+mind))\b""")
 
+PENDING_RECOMMENDATION = pattern(r"""
+    (?:추천|권장)하지\s*않는다는\s*(?:뜻|의미)(?:은|는|가)?\s*(?:아닙|아니)
+    |(?:추천|권장)(?:\s*여부|할지(?:\s*(?:말지|여부))?|해도\s*(?:될지|좋을지)|한다는\s*(?:뜻|의미))
+    (?:은|는|도|를|가|에\s*대해서는)?
+    \s*(?:(?:아직|좀|조금|좀\s*더|더|아직은|계속|잘|쉽게)\s*){0,3}
+    (?:(?:결정|정|판단)(?:하?지|하진|을|은)?\s*(?:못|않|안|보류|유보)
+      |(?:마음|결론|입장|생각)(?:을|를|은|는)?\s*(?:못\s*(?:정|내리|내렸)|(?:정하|내리)지\s*못)
+      |못\s*(?:정했|정하|정해|결정)
+      |(?:결정|판단|정)할\s*수\s*없|(?:결정|판단)하기(?:는|가)?\s*(?:어렵|어려)
+      |(?:고민|검토|논의|생각)(?:\s*중|해\s*(?:봐|보)|하|할)|보류|미정|모르|모릅|아닙|아니)
+    |(?:추천|권장)(?:을|은|는)?\s*(?:아직\s*)?(?:보류|유보)(?:합니다|할게요|하겠습니다)
+    |^(?:it|that|this)\s+depends\s+on\s+(?:whether|how\s+(?:much|often|long))\s+you\b
+    |\b(?:I|we)(?:(?:\s+have\s+not|\s+haven['’]t)\s+(?:yet\s+)?decided(?:\s+yet)?
+      |(?:['’]m|['’]re|\s+am|\s+are)\s+(?:still\s+)?(?:not\s+sure|unsure|undecided|considering|deciding|on\s+the\s+fence)(?:\s+about)?
+      |\s+(?:can['’]t|cannot)\s+decide|\s+(?:don['’]t|do\s+not)\s+know)
+    \s+(?:(?:whether(?:\s+or\s+not)?|if)\s+|(?=(?:I|we)(?:['’]d|\s+would)\b))
+    (?:(?:I|we)(?:['’]d)?\s+)?(?:(?:to|should|would|can|could)\s+)?recommend\b
+    |(?:(?:おすすめ|お勧め|推薦)(?:する|できる|してよい)|勧める)か(?:どうか)?(?:は|を)?[、,]?\s*(?:まだ)?(?:決めてい(?:ない|ません)|決めかね|検討中|未定|迷って)
+    |(?:[还還][没沒](?:有)?|[还還尚]未|[还還]在考[虑慮])(?:[决決]定|想好|想清楚)?(?:是否|要不要|[该該]不[该該])(?:向.{1,8})?推[荐薦]
+    |(?:是否|要不要|[该該]不[该該])推[荐薦][^。？！,，\n]{0,28}[，,]?\s*我?(?:[还還][没沒]有?|尚未)(?:拿定主意|想好|[决決]定|想清楚)
+    |ยัง(?:ตัดสินใจไม่ได้|ไม่ได้ตัดสินใจ|ไม่แน่ใจ)(?:ครับ|ค่ะ)?(?:ว่า)?(?:ควร|จะ|ควรจะ)?แนะนำ
+    |لم\s+(?:[أا]قرر|[أا]حسم\s+[أا]مري)\s+(?:بعد\s+)?(?:بشأن\s+)?(?:ما\s+)?[إا]ذا\s+(?:كنت\s+)?(?:س?[أا]نصح|س?[أا]وصي)
+    |\bich\s+(?:habe\s+(?:mich\s+)?(?:noch\s+)?nicht\s+entschieden|bin\s+(?:mir\s+)?(?:noch\s+)?(?:nicht\s+sicher|unentschlossen|unsicher))
+        \s*,?\s*ob\s+ich\b[^.!?\n]{0,36}\bempfehl(?:e|en)\b
+    |\bob\s+ich\b[^.!?\n]{0,36}\bempfehl(?:e|en)(?:\s+würde)?\s*,?\s*
+        (?:weiß\s+ich\s+(?:noch\s+)?nicht|habe\s+ich\s+(?:noch\s+)?nicht\s+entschieden)
+""")
+
+IRONY_MARKER = pattern(r"""
+    [.!。！\s]*(?:[\[(（]\s*)?(?:/s|sarcasm|that\s+was\s+sarcasm|i(?:'m|\s+was)\s+being\s+sarcastic
+    |반어(?:법)?(?:입니다|예요)|비꼬는\s*겁니다|ประชด(?:ครับ|ค่ะ)?|كنت\s+أسخر|皮肉です|这是讽刺|這是諷刺
+    |das\s+war\s+ironisch|ironie)[.!。！\s\])）]*
+""")
+
 # A reviewer can explicitly postpone a final verdict after describing a sample.
 RESERVATION = pattern(r"""(?:I|we)(?:['’]ll|\s+will)\s+(?:reserve\s+(?:my\s+|our\s+)?judg(?:e)?ment|
     (?:decide|make\s+up\s+(?:my|our)\s+mind)\s+(?:once|after|when)\s+(?:I|we)(?:['’]\w+|\s+)\b.*)|
     (?:i|we)\s+(?:have\s+not|haven['’]t)\s+(?:yet\s+)?(?:decided|made\s+up\s+(?:my|our)\s+mind)(?:\s+yet)?|
-    (?:(?:저는|나는|전|난)\s*)?(?:최종\s*)?(?:판단|평가|결정)(?:을|은)?\s*(?:미루|보류하)겠(?:습니다|어요|다)""")
+    (?:(?:저는|나는|전|난)\s*)?(?:아직\s*)?(?:최종\s*)?(?:판단|평가|결정)(?:을|은)?\s*
+    (?:(?:미루|보류하)겠(?:습니다|어요|다)|보류합니다|하지\s*(?:않았|못했)습니다|내리기\s*어렵습니다)""")
 
 # Measurements and concrete descriptive predicates support a neutral decision.
 LITERAL_CHANGE = pattern(r"""(?:간격|길이|거리|기간|시간|침묵|휴지)(?:이|가|은|는|도)?
@@ -280,7 +315,7 @@ PROCEDURE = pattern(r"""(?:누르|눌러|선택|확인|설정|연결|입력|교�
     |\b(?:press|open|turn\s+(?:off|on)|select|click|connect|install|insert)\b|ขั้นตอน|กด|اضغط""" + "|" + GROUPING.pattern)
 CONDITION = pattern(r"""(?:다면|라면|으면|일\s*때|할\s*때|경우에만|한해서|에서만|[가-힣]면)(?=\s|$|[,，])
     |\b(?:if|unless|provided\s+that|only\s+when)\b""")
-NOMINAL_RECOMMENDATION = pattern(r"""(?:추천|권장)\s*(?:기능|시스템|알고리즘|목록|기준|횟수|용량)
+NOMINAL_RECOMMENDATION = pattern(r"""(?:추천|권장)\s*(?:기능|시스템|알고리즘|목록|기준|횟수|용량|여부)
     |\brecommended\s+(?:dose|list)\b""")
 
 EXCLUSIVE = pattern(

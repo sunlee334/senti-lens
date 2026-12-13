@@ -33,8 +33,9 @@ The default limit is 4,096 Unicode code points for the question and reply combin
 1. **Identify the target.** In “Is A better than B?”, A is the subject and B is the comparison. If the question asks about a particular use, the rules check whether the writer’s assessment applies to it.
 2. **Identify the speaker and the task.** The rules look for the writer’s own assessment. If the user asks for advertising copy, a recommendation inside that copy can count as neutral fulfillment of the writing task. A separate personal endorsement can support a positive verdict. A quotation from a reviewer alone leaves the writer’s position unresolved.
 3. **Resolve the conclusion.** The rules consider the action the writer recommends or personally chooses. A decision to pass on a purchase can outweigh praise for one feature. When the question proposes a change, a decision to keep using the original item can reject that change. Advising the reader to skip a film is negative. Simply declining to advise avoidance leaves the writer's position unresolved.
-4. **Check the scope.** “If you need GPS, don't buy it” applies when the question states that GPS is required. Without that information, the condition remains unresolved. An author who says “If it were my money, I'd leave it on the shelf” expresses a personal decision to pass. A stated change of mind can replace an earlier view of the same option.
-5. **Choose a verdict.** Support or endorsement yields `positive`. Rejection or advice against the target yields `negative`. A relevant fact, procedure, or equally ranked opposing assessments can yield `neutral`. If the rules cannot establish the target or find enough applicable evidence, they return `needs_review` with a null label.
+4. **Check the conditions.** “If you need GPS, don't buy it” applies when the question states that GPS is required. An “otherwise” instruction applies when the stated facts rule out the condition. Missing or contradictory information can leave both branches unresolved. A condition joined by “and” requires every part to hold. For “or”, one confirmed part suffices. “If it were my money, I'd leave it on the shelf” expresses the writer's personal decision to pass.
+5. **Resolve changes of mind.** An explicit correction can replace an earlier view of the same option. An undecided writer or two incompatible direct recommendations about the same action lead to `needs_review`. The latter can return `conflicting_recommendations` with both passages. An explicit sarcasm marker such as `/s` can also trigger review.
+6. **Choose a verdict.** Endorsement yields `positive`. Rejection or advice against the proposal yields `negative`. A relevant fact, a procedure, or a balance of strengths and weaknesses can yield `neutral`. For example, “It was rejected” reports the result of a vote when the question asks whether a motion passed. If the target or the applicable evidence remains unclear, the rules return `needs_review` with a null label.
 
 ## Evidence for a verdict
 
@@ -45,6 +46,7 @@ For the question “What do you think of this film?”, each row shows the rule 
 | The story made me sad. I recommend it. | `positive` | `direct_recommendation` | I recommend it |
 | I would not recommend it. | `negative` | `direct_rejection` | I would not recommend it |
 | I recommend avoiding it. | `negative` | `direct_rejection` | I recommend avoiding it |
+| I recommend it. I do not recommend it. | `needs_review` | `conflicting_recommendations` | I recommend it · I do not recommend it |
 | According to reviews, it is excellent. | `needs_review` | `insufficient_context` | — |
 | The digital copy is 4 GB. | `neutral` | `factual_response` | The digital copy is 4 GB |
 | Which film do you mean? | `needs_review` | `insufficient_context` | — |
@@ -63,9 +65,21 @@ The reader also compares the scope of an instruction with the action proposed in
 | Should I reprint only the badges with changed names? | `positive` | The writer endorses the proposed restriction. |
 | Which badges should I reprint? | `neutral` | The writer explains the procedure. |
 
+### Timing and exclusive choices
+
+When a reply says “I recommend waiting until tomorrow,” the question determines which decision the writer is addressing.
+
+| Question | Verdict | Basis |
+| --- | --- | --- |
+| Should I buy AX now? | `negative` | Waiting rules out buying now. |
+| Should I wait until tomorrow? | `positive` | The writer endorses the proposed wait. |
+| Should I buy AX? | `needs_review` | The writer leaves the eventual purchase open. |
+
+Choosing another option can settle the decision when only one option is possible. For “I can only buy one of AX and BX. Should I buy AX?”, the reply “AX is great. But I'd choose BX.” yields `negative`. The cited passage is “I'd choose BX”. Without the one-item limit, buying BX can leave AX open.
+
 ### Short replies and indirect choices
 
-Version 8 compares the outcome the writer chooses with the action under consideration. Keeping an existing item can rule out replacing it. Letting a subscription lapse can rule out renewal. Staying on a free plan can rule out upgrading. These inferences require a shared subject and mutually exclusive choices. Keeping a device as a spare leaves room for a replacement.
+SentiLens compares the outcome the writer chooses with the action under consideration. Keeping an existing item can rule out replacing it. Letting a subscription lapse can rule out renewal. Staying on a free plan can rule out upgrading. These inferences require a shared subject and mutually exclusive choices. Keeping a device as a spare leaves room for a replacement.
 
 | Question | LLM reply | Verdict | Basis |
 | --- | --- | --- | --- |

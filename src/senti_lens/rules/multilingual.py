@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -11,7 +11,7 @@ from ..data import Decision, Span
 from .arabic_thai import AR, TH
 from .east_asian import JA, ZH
 from .german import DE
-from .lexicon import current_view_start
+from .lexicon import PENDING_RECOMMENDATION, current_view_start
 from .thai import Request as ThaiRequest
 
 
@@ -160,6 +160,13 @@ def _assessment(text: str, rules: Profile, *, resolve_substitute: bool = False) 
     return 0, set()
 
 
+def opposing_verdict(passages: Iterable[Span], *, direct: bool) -> Decision:
+    evidence = tuple(sorted(set(passages), key=lambda span: span.start))
+    if direct:
+        return Decision(None, "conflicting_recommendations", evidence)
+    return Decision("neutral", "balanced_assessment", evidence)
+
+
 class _Voice(Enum):
     WRITER = auto()
     INTRODUCING_REPORT = auto()
@@ -190,6 +197,7 @@ def localized_verdict(query: str, answer: str, visible: Callable[[str], str]) ->
     delivered = False
     unresolved = False
     pending_correction = False
+    reservation = None
     for left, right, ending in _parts(masked, _SENTENCE_END):
         if _QUESTION.search(ending):
             if _ASK_FOR_TARGET.match(masked, left, right):
@@ -227,6 +235,9 @@ def localized_verdict(query: str, answer: str, visible: Callable[[str], str]) ->
             if (writer_turn or contrast) and not foreign_subject:
                 on_topic = True
             premise = rules.personal_choice.sub(" ", text)
+            pending = PENDING_RECOMMENDATION.search(text)
+            if pending and rules is _AR:
+                premise = PENDING_RECOMMENDATION.sub(" ", premise)
             conditional = bool(rules.conditional.search(premise) or (conditional and not contrast))
 
             names = set(_ids(target_text[left + start:left + stop]))
@@ -240,7 +251,14 @@ def localized_verdict(query: str, answer: str, visible: Callable[[str], str]) ->
             elif noun and owner:
                 on_topic = owner == noun
                 foreign_subject = not on_topic and not rules.aspect.fullmatch(owner)
-            if not on_topic or voice is not _Voice.WRITER or conditional or rules.uncertain.search(text):
+            if not on_topic or voice is not _Voice.WRITER or conditional:
+                continue
+            if pending and not writing:
+                reservation = Span("answer", left + start, left + stop)
+                citations.clear()
+                best = 0
+                continue
+            if rules.uncertain.search(text):
                 continue
             correction = rules.correction.search(text)
             if correction:
@@ -265,8 +283,9 @@ def localized_verdict(query: str, answer: str, visible: Callable[[str], str]) ->
                 strength, labels = action
                 if not labels and thai.proposal:
                     unresolved = True
-            if not labels:
+            if not labels or (reservation and strength < 3 and not correcting):
                 continue
+            reservation = None
             score = strength + (3 if strength >= 2 and conclusion else 0)
             if score < best and not correcting:
                 continue
@@ -280,6 +299,8 @@ def localized_verdict(query: str, answer: str, visible: Callable[[str], str]) ->
                 for label in labels:
                     citations.setdefault(label, Span("answer", lo, hi))
 
+    if reservation:
+        return Decision(None, "insufficient_context", (reservation,))
     if unresolved and best == 1:
         return Decision(None, "insufficient_context", ())
     if not citations:
@@ -288,7 +309,7 @@ def localized_verdict(query: str, answer: str, visible: Callable[[str], str]) ->
             return Decision("neutral", "generated_content", (Span("answer", 0, len(answer)),))
         return Decision(None, "insufficient_context", ())
     if len(citations) > 1:
-        return Decision("neutral", "balanced_assessment", tuple(dict.fromkeys(sorted(citations.values(), key=lambda s: s.start))))
+        return opposing_verdict(citations.values(), direct=best in {3, 6})
     label, span = next(iter(citations.items()))
     if label == "neutral":
         reason = "factual_response" if best == 1 else "balanced_assessment"

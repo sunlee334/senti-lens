@@ -57,6 +57,11 @@ _SKIP_RENEWAL = re.compile(rf"ไม่(?:ต้อง|ควร|ขอ)?ต่�
 _SUBSET = re.compile(rf"(?P<verb>เปลี่ยน|ส่ง|ย้าย|เก็บ|ซ่อม|เปิด|ปิด)เฉพาะ(?P<part>[ก-๛]{{2,24}}?)(?:ก็พอ|เท่านั้น){_PARTICLE}")
 _WHOLE = re.compile(r"ทั้ง(?:หมด|บ้าน|ชั้น|กลุ่ม|ชุด|อาคาร|แผนก|ระบบ|โครงการ)")
 _WAIT = re.compile(rf"(?:{_SPEAKER})?(?:จะ|ขอ|แนะนำให้)?รอ(?:ให้ราคาลด(?:ลง)?|อีกหน่อย|ไป)?ก่อน{_PARTICLE}")
+_READINESS = re.compile(r"(?:เลย)?ได้หรือยัง")
+_MORE_PRACTICE = re.compile(
+    rf"(?:ให้|ควรให้|แนะนำให้)(?:ฝึก|ซ้อม|ดู|ฟัง|เรียนรู้)[ก-๛ๆ]{{1,32}}?"
+    rf"(?:ไป)?อีก(?:สัก)?(?:หนึ่ง|สอง|สาม|หลาย|ไม่กี่|[0-9๐-๙]+)(?:วัน|สัปดาห์|เดือน)ก่อน(?:ดีกว่า)?{_PARTICLE}"
+)
 _BLOCKED = re.compile(rf"อย่า(?!ง)|{_DELAY}|(?:ไม่ได้|ไม่เคย|เคย|เพิ่ง){_ACTION}|ไม่คิดว่า")
 _ALIAS = {"สั่งซื้อ": "ซื้อ", "ใช้งาน": "ใช้", "ทดลอง": "ลอง", "ทดลองใช้": "ลองใช้",
           "ต่ออายุ": "ต่อ", "ต่อสัญญา": "ต่อ", "ต่อสมาชิก": "ต่อ"}
@@ -147,6 +152,8 @@ class Request:
 
     def assess(self, clause: str, *, missing_requirement: bool) -> tuple[int, frozenset[str]] | None:
         text = re.sub(r"\s+", "", clause).strip(",，:：")
+        if _READINESS.search(self.question) and _MORE_PRACTICE.fullmatch(text):
+            return _REJECT if self.verb and self.verb in text and not self.ambiguous else _WITHHOLD
         alternative = self._alternative(text)
         if alternative is not None:
             return alternative

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from ..data import Decision, Span
 from . import lexicon as lex
 from .arabic_thai import TH
-from .multilingual import _QUESTION, _ids, _language, _parts, _target_text
+from .multilingual import Profile, _IDENTIFIER, _QUESTION, _SENTENCE_END, _ids, _language, _parts, _target_text
 from .reply_purpose import Purpose, _purpose
 from .scope import _BREAK, _NEGATION, _WHEN
 
@@ -196,6 +196,125 @@ _BOUNDARY = lex.pattern(rf"{_BREAK.pattern}|{TH['contrast']}")
 _INSTEAD = lex.pattern(r"\s+instead$")
 _SOFT_PUNCT = " \t,，、،:：-"
 
+_INTRODUCES_SPEECH = lex.pattern(r"(?:\b(?:say|says|said|wrote)|말합니다|말했습니다|말했어요|전했습니다)$")
+_ONE = lex.pattern(r"""
+    \b(?:only|just)\s+(?:(?:buy|choose|pick|afford|get|select)\s+)?one\b(?=\s+(?:of|between)\b|\s*[,.:;!?])
+    |\b(?:buy|choose|pick|afford|get|select)\s+(?:only|just)\s+one\s+[\w-]+\s*[,：:]
+    |\bnur\s+ein(?:en?|s|es)?\s+(?:von|(?:[\w-]+\s+)?(?:kaufen|wählen|nehmen))\b
+    |중(?:에서)?\s*(?:하나(?:만|를)|한\s*(?:개|대)(?:만|를))|하나만\s*(?:살|사|구매|선택|고를)
+    |(?:ได้|แค่|เพียง)\s*(?:รุ่น|ตัว|เครื่อง|อัน)?เดียว
+    |واحد[ةا]?\s+فقط|فقط\s+واحد|どちらか(?:一つ)?|一[つ台個冊](?:だけ|しか)|二[选選]一|只(?:能|可)?[买買选選]一(?:[个個]|款|台)?
+""")
+_OPTION = rf"(?-i:{_IDENTIFIER.pattern})"
+_PAIR = lex.pattern(rf"""
+    {_OPTION}\s*(?:와|과|또는|랑|\b(?:or|and|oder|und)\b|กับ|และ|หรือ|و|أو|أم|と|か|和|或|跟|、|/)\s*{_OPTION}
+""")
+_ASK = lex.pattern(rf"""
+    (?:should|would|shall)\s+(?:I|we|you)\s+(?:buy|choose|pick|get|select|recommend|go\s+(?:with|for))\s+{_OPTION}
+    |{_OPTION}[을를]?\s*(?:살|고를|구매할|선택할)까(?:요)?
+    |(?:ควร)?(?:ซื้อ|เลือก)\s*(?:รุ่น)?\s*{_OPTION}\s*(?:ดี)?ไหม
+    |هل\s+[أا](?:شتري|ختار)\s+{_OPTION}
+    |{_OPTION}(?:を(?:買う|選ぶ|購入する)|にす)べき(?:ですか)?
+    |(?:[应應][该該]|[该該]|要不要)[买買选選]\s*{_OPTION}\s*[吗嗎]?
+    |soll(?:te)?\s+ich\s+(?:(?:den|das|die)\s+)?{_OPTION}\s+(?:kaufen|wählen|nehmen)
+""")
+_SWITCH = lex.pattern(rf"""
+    (?:skip|avoid|drop)\s+{_OPTION}\s+(?:and|,)\s*(?:get|choose|pick|buy)\s+{_OPTION}
+    |(?:不要|[别別])(?:[选選買买])?{_OPTION}\s*[,，]\s*(?:改[为為]?)?[买買选選]{_OPTION}吧?
+    |{_OPTION}はやめて[、,]?\s*{_OPTION}に(?:して|しましょう)(?:ください)?
+    |اترك\s+{_OPTION}\s+و(?:اختر|اشتر)\s+{_OPTION}
+    |lass\s+(?:(?:den|die|das)\s+)?{_OPTION}\s+stehen\s+und\s+nimm\s+(?:(?:den|die|das)\s+)?{_OPTION}
+""")
+_PICK_THEN_DROP = lex.pattern(rf"(?:เอา|เลือก|ซื้อ)(?:รุ่น)?\s*{_OPTION}\s*(?:เลย)?\s*ไม่เอา\s*{_OPTION}")
+_PICK = lex.pattern(rf"""
+    (?:{_EN}(?:buy|choose|pick|get|go\s+(?:with|for)|opt\s+for|select)|I\s+recommend(?:\s+(?:buying|choosing))?)\s+{_OPTION}(?:\s+instead)?
+    |{_KO}{_OPTION}[을를]?\s*(?:(?:사|구매하|선택하|택하|고르){_WILL}|추천(?:합니다|해요|드립니다))
+    |(?:{_TH}|ผม|ฉัน|ดิฉัน)?(?:ซื้อ|เลือก|เอา)\s*(?:รุ่น)?\s*{_OPTION}\s*{_TH_END}
+    |(?:{_AR}[أا](?:شتري|ختار)|[أا]نصحك?\s+ب(?:شراء|اختيار))\s+{_OPTION}
+    |{_JA}{_OPTION}を(?:買い|選び|購入し|おすすめし)ます
+    |(?:{_ZH}[买買选選]|我(?:推[荐薦]|建[议議])[买買选選]?)\s*{_OPTION}
+    |{_DE}(?:{_OPTION}\s+(?:kaufen|wählen|nehmen)|mich\s+für\s+{_OPTION}\s+entscheiden)
+    |ich\s+empfehle\s+{_OPTION}
+""")
+
+
+def _option_ids_including_units(text: str) -> list[str]:
+    return [m[0].casefold() for m in _IDENTIFIER.finditer(text) if m[0] != "I"]
+
+
+def _exclusive_choice(query: str, answer: str, profile: Profile | None) -> Decision | None:
+    pair = _PAIR.search(query)
+    if not pair:
+        return None
+    options = set(_option_ids_including_units(pair[0]))
+    request = _ASK.search(query, pair.end())
+    if not request and query[:pair.start()].rstrip().endswith("من بين"):
+        request = _ASK.search(query, 0, pair.start())
+        tail = pair.end()
+    else:
+        tail = request.end() if request else 0
+    if len(options) != 2 or not request or query[tail:].strip(" ?？؟"):
+        return None
+    if not _ONE.search(query, 0, request.start()) or _DUAL.search(query):
+        return None
+    # Japanese exclusives such as しか買えません require a negative verb.
+    if _NEGATION.search(re.sub(r"しか(?:買え|選べ|購入でき)ません", "", query)):
+        return None
+    requested = _option_ids_including_units(request[0])
+    if len(requested) != 1 or requested[0] not in options or set(_option_ids_including_units(query)) != options:
+        return None
+
+    revision = profile.correction if profile else lex.REVISION
+    uncertain = profile.uncertain if profile else lex.UNKNOWN
+    personal = profile.personal_choice if profile else lex.PERSONAL_FRAME
+    boundary = re.compile(rf"{_SENTENCE_END.pattern}|{profile.contrast.pattern}", re.I) if profile else _BREAK
+    reported = profile.reported if profile else lex.ATTRIBUTION
+    choices: dict[str, Span] = {}
+    rejected = set()
+    for left, right, ending in _parts(answer, boundary):
+        clause = _CLAUSE.fullmatch(answer, left, right)
+        if not clause or _QUESTION.search(ending):
+            continue
+        text = clause[1].lstrip(_SOFT_PUNCT)
+        if change := revision.match(text):
+            choices.clear()
+            rejected.clear()
+            text = text[change.end():].lstrip(_SOFT_PUNCT)
+        if frame := personal.match(text):
+            text = text[frame.end():].lstrip(_SOFT_PUNCT)
+        if _WHEN.search(text) or text.endswith((":", "：")) or text.startswith("단,"):
+            return _DEFER
+        if _DUAL.search(text) and (_EXPLICIT.search(text) or _MONEY.change.search(text)):
+            return _DEFER
+        if reported.search(text) and _INTRODUCES_SPEECH.search(text):
+            return _DEFER
+        if choices and (uncertain.search(text) or lex.PENDING_RECOMMENDATION.search(text)):
+            return _DEFER
+        pick_first = _PICK_THEN_DROP.fullmatch(text)
+        if pick_first or _SWITCH.fullmatch(text):
+            names = _option_ids_including_units(text)
+            if len(names) != 2 or set(names) != options:
+                return _DEFER
+            if pick_first:
+                names.reverse()
+            rejected.add(names[0])
+            choices[names[1]] = Span("answer", *clause.span(1))
+        elif _NEGATION.search(text):
+            rejected.update(_option_ids_including_units(text))
+        elif _PICK.fullmatch(text):
+            names = _option_ids_including_units(text)
+            if len(names) != 1 or names[0] not in options:
+                return _DEFER
+            choices[names[0]] = Span("answer", *clause.span(1))
+    if not choices and _option_ids_including_units(answer) == requested and _NEGATION.search(answer):
+        return None
+    if len(choices) != 1 or rejected.intersection(choices):
+        return _DEFER
+    chosen, span = next(iter(choices.items()))
+    if chosen == requested[0]:
+        return Decision("positive", "direct_recommendation", (span,))
+    return Decision("negative", "direct_rejection", (span,))
+
 
 def _same_subject(query: str, match: re.Match) -> bool:
     for noun in match.groups():
@@ -216,7 +335,8 @@ def _same_subject(query: str, match: re.Match) -> bool:
 
 
 def outcome_verdict(query: str, answer: str, visible: Callable[[str], str]) -> Decision | None:
-    if not (_POSSIBLE_COMMITMENT.search(answer) or _DUAL.search(answer) or _TIER.keep.search(answer)
+    single = _ONE.search(query)
+    if not (single or _POSSIBLE_COMMITMENT.search(answer) or _DUAL.search(answer) or _TIER.keep.search(answer)
             or _MONEY.keep.search(answer) or _TERM.keep.search(answer)
             or _TERM.change.search(answer) or _DEVICE.change.search(answer)):
         return None
@@ -225,6 +345,8 @@ def outcome_verdict(query: str, answer: str, visible: Callable[[str], str]) -> D
     profile = _language(masked, q)
     if _purpose(q) is not Purpose.ASSESS or (profile and profile.generate.search(q)):
         return None
+    if single and (choice := _exclusive_choice(q, masked, profile)):
+        return choice
     original = obj[1] if (obj := _OBJECT.search(q)) else q
     proposal = _proposed(q, original)
     identifiers = set(_ids(original))

@@ -10,10 +10,11 @@ from unicodedata import normalize
 from ..data import Decision, Span
 from . import lexicon as lex
 from .choice import direct_advice, final_commitment, named_choice, past_event, read_choices
-from .multilingual import localized_verdict
+from .multilingual import localized_verdict, opposing_verdict
 from .outcomes import outcome_verdict
-from .reply_purpose import read_reply_purpose
+from .reply_purpose import read_reply_purpose, reported_result
 from .scope import scoped_verdict
+from .timing import timed_verdict
 
 
 @dataclass(frozen=True)
@@ -159,7 +160,9 @@ def _clauses(text: str):
                 continue
             if not reported:
                 lead = text[start:cut.start()].strip()
-                if cut[0] in {",", "，"} and (lead in {"단", "다만"} or lex.current_view_start(lead) == len(lead)):
+                if cut[0] in {",", "，"} and (
+                    lead in {"단", "다만"} or lex.CONCLUSION.fullmatch(lead) or lex.current_view_start(lead) == len(lead)
+                ):
                     continue
                 reported = bool(_REPORT_LEAD.search(lead))
             if reported and not _WRITER_TURN.match(text, cut.end()):
@@ -580,6 +583,7 @@ class _Revisions:
 
     def __init__(self):
         self.markers: dict[Scope, Span] = {}
+        self.reservations: set[Span] = set()
         self.pending: tuple[Scope, Span] | None = None
 
     def finish(self, replacements=(), answer=""):
@@ -624,7 +628,10 @@ def _decide(target, query_uses, query_aspects, answer, opinions, fallback, revis
     ranked = []
     covered_uses = query_uses | {lex.USE_PARENT[use] for use in query_uses if use in lex.USE_PARENT}
     activity_uses = {lex.USE_ACTIVITY.get(use, use) for use in covered_uses}
+    marker = revisions.withdrawal(target, covered_uses, query_aspects)
     for opinion in opinions:
+        if marker in revisions.reservations and opinion.strength < 3:
+            continue
         scope = _opinion_scope(opinion, answer)
         if revisions.superseded(scope, opinion.context):
             continue
@@ -670,8 +677,8 @@ def _decide(target, query_uses, query_aspects, answer, opinions, fallback, revis
         if balance and best[1] < 3 and not best[3]:
             return Decision("neutral", "balanced_assessment", (balance,))
         if len(selected) > 1:
-            spans = tuple(dict.fromkeys(opinion.context for opinion in selected.values()))
-            return Decision("neutral", "balanced_assessment", spans)
+            scopes = {_opinion_scope(item, answer) for item in selected.values()}
+            return opposing_verdict((item.context for item in selected.values()), direct=best[1] == 3 and len(scopes) == 1)
         label, opinion = next(iter(selected.items()))
         if opinion.behavioral_intent:
             reason = "behavioral_intent"
@@ -682,7 +689,8 @@ def _decide(target, query_uses, query_aspects, answer, opinions, fallback, revis
         else:
             reason = "author_assessment"
         return Decision(label, reason, (opinion.context,))
-    marker = revisions.withdrawal(target, covered_uses, query_aspects)
+    if marker in revisions.reservations:
+        return Decision(None, "insufficient_context", (marker,))
     for reason in ("insufficient_context", "balanced_assessment", "procedural_response", "factual_response"):
         if reason in fallback and (marker is None or marker.end <= fallback[reason].start):
             return Decision(
@@ -752,9 +760,14 @@ def _interpret(q: str, a: str) -> Decision:
         if lex.DENIED_SPEECH.search(clause):
             previous_opinion = None
             continue
-        if not question and condition is None and lex.RESERVATION.fullmatch(clause):
+        if not question and condition is None and (
+            lex.RESERVATION.fullmatch(clause)
+            or (lex.PENDING_RECOMMENDATION.search(clause) and not lex.ATTRIBUTION.search(clause))
+        ):
             revisions.finish()
-            revisions.markers[(current.name if current else "", "", "")] = where
+            owner = mentions[-1] if mentions else current
+            revisions.markers[(owner.name if owner else "", uses[0][1] if uses else "", "")] = where
+            revisions.reservations.add(where)
             previous_opinion = None
             continue
         if correction:
@@ -886,7 +899,7 @@ def _interpret(q: str, a: str) -> Decision:
             if len(selected) == 1:
                 label, span = next(iter(selected.items()))
                 return Decision(label, "direct_rejection" if label == "negative" else "direct_recommendation", (span,))
-            return Decision("neutral", "balanced_assessment", tuple(selected.values()))
+            return opposing_verdict(selected.values(), direct=True)
     fallback_verdict = reading.fallback
     if fallback_verdict is not None and (not passages or outside_choice(fallback_verdict.span)) and (
         (decision.label is None and not decision.spans)
@@ -898,7 +911,19 @@ def _interpret(q: str, a: str) -> Decision:
 
 
 def _unscoped(q: str, a: str) -> Decision:
-    return outcome_verdict(q, a, _visible) or localized_verdict(q, a, _visible) or _interpret(q, a)
+    decision = (
+        timed_verdict(q, a, _visible)
+        or outcome_verdict(q, a, _visible)
+        or localized_verdict(q, a, _visible)
+        or _interpret(q, a)
+    )
+    if decision.label is None and not decision.spans:
+        return reported_result(q, _visible(a)) or decision
+    if decision.label in {"positive", "negative"} and decision.spans:
+        last = decision.spans[-1]
+        if lex.IRONY_MARKER.fullmatch(a, last.end):
+            return Decision(None, "insufficient_context", (Span("answer", last.start, len(a)),))
+    return decision
 
 
 def interpret(query: str, answer: str) -> Decision:
